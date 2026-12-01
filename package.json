@@ -1,6 +1,6 @@
 {
   "name": "admindoor-blog",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Full-stack SSG blog for Next.js App Router: listing, post, search, OG image and SEO routes, with an Admindoor adapter",
   "author": "Radianzz (https://radianzz.com)",
   "license": "Apache-2.0",
