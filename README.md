@@ -6,7 +6,7 @@
 
 Full-stack SSG blog package for the Next.js App Router. Supply a config plus listing, post and OG image route files; the package handles data fetching, TipTap rendering, SEO metadata, JSON-LD, UI and static generation.
 
-Built and maintained by [Radianzz](https://radianzz.com) as the blog setup kit for [Admindoor](https://admindoor.com), our content management platform. Admindoor is optional: the package ships an Admindoor adapter, but any source that implements `BlogContentSource` works (see [Content source](#1-blog-config)).
+Built and maintained by [Radianzz](https://radianzz.com) as the blog setup kit for [Admindoor](https://admindoor.com), a content management platform. Admindoor is optional: the package ships an Admindoor adapter, but any source that implements `BlogContentSource` works (see [Content source](#1-blog-config)).
 
 Requires **Node ≥ 20** and **Next.js ≥ 16**.
 
@@ -602,6 +602,27 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full workflow and release proce
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup and guidelines, and [SECURITY.md](./SECURITY.md) to report a vulnerability.
 
+## About
+
+### Admindoor
+
+[Admindoor](https://admindoor.com) is a content management platform for websites. Teams use it to write and publish blog posts and to manage site-wide settings such as tracking scripts (Google Analytics, Google Tag Manager, ad pixels). Content is delivered as JSON over HTTPS, so static and server-rendered sites can pull it in at build or request time. `admindoor-blog` is a Next.js integration for Admindoor blog content.
+
+### Radianzz
+
+[Radianzz](https://radianzz.com) is a technology solutions and product company based in Delhi NCR, India, with a presence in New York, Hong Kong and London. Its multidisciplinary team works across strategy, design, technology, commerce and marketing for startups, mid-market organisations and enterprises.
+
+Its services include:
+
+- **Commerce:** Shopify and Shopify Plus, BigCommerce, Adobe Commerce (Magento), WordPress and WooCommerce, headless and custom commerce, and store migration and support
+- **UI/UX and product design**
+- **Web and mobile engineering:** custom web applications, mobile apps, APIs and headless systems
+- **Cloud and architecture**
+- **AI and automation**
+- **Marketing:** performance marketing, enterprise SEO, lifecycle and email marketing, and content strategy
+
+Radianzz maintains `admindoor-blog` as an open-source package under the Apache 2.0 license.
+
 ## License
 
-[Apache License 2.0](./LICENSE). Copyright 2026 Radianzz Pvt. Ltd. See [NOTICE](./NOTICE).
+[Apache License 2.0](./LICENSE). Copyright 2026 Radianz Technovations Pvt Ltd. See [NOTICE](./NOTICE).
