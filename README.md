@@ -604,4 +604,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) f
 
 ## License
 
-[Apache License 2.0](./LICENSE). Copyright 2026 Radianzz Pvt. Ltd. See [NOTICE](./NOTICE).
+[Apache License 2.0](./LICENSE). Copyright 2026 Radianz Technovations Pvt Ltd. See [NOTICE](./NOTICE).
