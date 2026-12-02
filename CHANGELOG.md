@@ -4,6 +4,16 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-01
+
+Documentation and package metadata only. No changes to the package code or API.
+
+### Changed
+
+- README: added an About section describing Admindoor and Radianzz, and described Admindoor as a content management platform with a link to admindoor.com.
+- Copyright notices in `NOTICE` and the README now name the legal entity, Radianz Technovations Pvt Ltd. The `author` field in `package.json` uses the Radianzz brand name.
+- Development: upgraded the `next` dev dependency to 16.4.6. The `next` peer dependency range (`>=16.0.0`) is unchanged.
+
 ## [1.0.0] - 2026-11-19
 
 First public release. The package was previously distributed privately as `@radianz-group/next-blog` (0.1.0 to 0.8.0). The API is the same as 0.8.0.
@@ -25,5 +35,6 @@ First public release. The package was previously distributed privately as `@radi
 3. Remove the `@radianz-group:registry=…` line and GitHub token from your `.npmrc`, and the `NPM_RC` env var on Vercel if it only existed for this package.
 4. Coming from a version before 0.8.0: remove `analytics.gtagId` from the config. UTM-tagged share links are now opt-in with `postPage.share.utm.enabled: true`.
 
-[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Radianz-Group/admindoor-blog/releases/tag/v1.0.0
