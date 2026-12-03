@@ -9,7 +9,12 @@ import StarterKit from "@tiptap/starter-kit";
 import sanitizeHtml from "sanitize-html";
 
 const tiptapExtensions = [
-  StarterKit,
+  // Render links with exactly the target/rel/class the CMS sent. TipTap's
+  // defaults would otherwise add target="_blank" and
+  // rel="noopener noreferrer nofollow" to any link that doesn't set them.
+  StarterKit.configure({
+    link: { HTMLAttributes: { target: null, rel: null, class: null } },
+  }),
   Image,
   Table.configure({ resizable: false }),
   TableRow,
@@ -124,7 +129,11 @@ const ALLOWED_TAGS = [
   "li",
   "strong",
   "em",
+  "s",
+  "code",
+  "pre",
   "br",
+  "hr",
   "img",
   "blockquote",
   "a",
@@ -136,11 +145,16 @@ const ALLOWED_TAGS = [
   "td",
 ] as const;
 
+/**
+ * Strips unsafe markup from CMS HTML. Link `target` and `rel` are kept exactly
+ * as the CMS sent them; the package never adds or changes them.
+ */
 export function sanitizeBlogHtml(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: [...ALLOWED_TAGS],
     allowedAttributes: {
       a: ["href", "title", "target", "rel"],
+      ol: ["start"],
       img: ["src", "alt", "title", "loading", "decoding"],
       th: ["colspan", "rowspan", "scope"],
       td: ["colspan", "rowspan"],
@@ -151,14 +165,6 @@ export function sanitizeBlogHtml(html: string): string {
       a: ["https"],
     },
     transformTags: {
-      a: (_tagName, attribs) => ({
-        tagName: "a",
-        attribs: {
-          ...attribs,
-          target: "_blank",
-          rel: "noopener noreferrer nofollow",
-        },
-      }),
       img: (_tagName, attribs) => ({
         tagName: "img",
         attribs: {

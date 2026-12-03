@@ -4,6 +4,12 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- Links in post content now keep exactly the `target` and `rel` the CMS sent. Before this, every link was given `target="_blank" rel="noopener noreferrer nofollow"`, whatever Admindoor sent. That made links to your own pages `nofollow`, so they counted for nothing in search.
+- TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
+- Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
+
 ## [1.0.1] - 2026-12-01
 
 Documentation and package metadata only. No changes to the package code or API.

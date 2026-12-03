@@ -22,9 +22,18 @@ describe("sanitizeBlogHtml", () => {
     expect(sanitized).not.toContain("http://insecure.example");
     expect(sanitized).not.toContain("http://bad.example");
     expect(sanitized).toContain('src="https://cdn.example/x.jpg"');
-    expect(sanitized).toContain('rel="noopener noreferrer nofollow"');
+    expect(sanitized).not.toContain("rel=");
+    expect(sanitized).not.toContain("target=");
     expect(sanitized).toContain('loading="lazy"');
     expect(sanitized).toContain('decoding="async"');
+  });
+
+  it("keeps link target and rel exactly as given", () => {
+    const html =
+      '<a href="https://a.example" target="_blank" rel="noopener">A</a>' +
+      '<a href="/b" rel="nofollow ugc">B</a><a href="#c">C</a>';
+
+    expect(sanitizeBlogHtml(html)).toBe(html);
   });
 });
 
@@ -44,6 +53,62 @@ describe("tiptapJsonToSanitizedHtml", () => {
     });
 
     expect(html).toMatchInlineSnapshot(`"<p>Hello <strong>world</strong></p>"`);
+  });
+
+  it("does not add TipTap's default target or rel to links", () => {
+    const html = tiptapJsonToSanitizedHtml({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Read next",
+              marks: [{ type: "link", attrs: { href: "https://a.example/next" } }],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(html).toBe('<p><a href="https://a.example/next">Read next</a></p>');
+  });
+
+  it("keeps code, strike, code blocks, rules and list start as sent", () => {
+    const html = tiptapJsonToSanitizedHtml({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "npm i", marks: [{ type: "code" }] },
+            { type: "text", text: " old", marks: [{ type: "strike" }] },
+          ],
+        },
+        { type: "codeBlock", content: [{ type: "text", text: "const a = 1;" }] },
+        { type: "horizontalRule" },
+        {
+          type: "orderedList",
+          attrs: { start: 4 },
+          content: [
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "Four" }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(html).toBe(
+      "<p><code>npm i</code><s> old</s></p>" +
+        "<pre><code>const a = 1;</code></pre>" +
+        "<hr />" +
+        '<ol start="4"><li><p>Four</p></li></ol>',
+    );
   });
 
   it("sanitizes raw HTML strings", () => {
