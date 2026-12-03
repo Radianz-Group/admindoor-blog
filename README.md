@@ -27,7 +27,7 @@ Peer dependencies (minimums match `package.json`):
 | `next`                | `>=16.0.0`            | App Router          |
 | `react` / `react-dom` | `>=19.0.0`            | —                   |
 | `lucide-react`        | `>=0.400.0`           | Icons in chrome UI  |
-| `sharp`               | `>=0.33.0` (optional) | OG JPEG compression |
+| `sharp`               | `>=0.35.5` (optional) | OG JPEG compression |
 
 ```bash
 pnpm add next@^16 react react-dom lucide-react

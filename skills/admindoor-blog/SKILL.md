@@ -75,7 +75,7 @@ If the user says "just make it work", default to: Admindoor + default routes + l
 
 ## Fresh install
 
-1. `pnpm add admindoor-blog@<exact-latest>`. Peers: `next@^16`, `react`, `react-dom`, `lucide-react`; optional `sharp` (recommended — compresses OG JPEGs).
+1. `pnpm add admindoor-blog@<exact-latest>`. Peers: `next@^16`, `react`, `react-dom`, `lucide-react`; optional `sharp` ≥ 0.35.5 (recommended — compresses OG JPEGs; older versions have known vulnerabilities).
 2. Create the files below (adapt paths/alias to the host).
 
 **`src/lib/blog-config.ts`**

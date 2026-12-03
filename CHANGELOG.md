@@ -10,6 +10,12 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 - TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
 
+### Security
+
+- Upgraded runtime dependencies with known vulnerabilities: `sanitize-html` to 2.18.2 (XSS bypasses), `@tiptap/*` to 3.35.1 (`__proto__` attribute injection and ReDoS) and `zod` to 4. `happy-dom`, which `@tiptap/html` uses to render content on the server, is now a direct dependency at 21.0.4 or later (SSRF and code execution when parsing untrusted HTML). Before this it came in as an unpinned peer at 20.x.
+- The `sharp` peer dependency now requires 0.35.5 or later, which fixes libvips, libheif and librsvg vulnerabilities. `sharp` decodes remote cover images in the OG image route. If your site has an older `sharp`, upgrade it.
+- CI now runs `pnpm audit --prod`.
+
 ## [1.0.1] - 2026-12-01
 
 Documentation and package metadata only. No changes to the package code or API.

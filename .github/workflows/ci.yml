@@ -30,6 +30,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Fails on any known vulnerability in runtime dependencies (the package
+      # and the example app). Dev-only tooling is not checked.
+      - run: pnpm audit --prod
+
       - run: pnpm build
 
       - run: pnpm typecheck

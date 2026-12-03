@@ -102,8 +102,8 @@ const shareUtmSchema = z
         }),
       ])
       .optional(),
-    sources: z.record(shareChannelSchema, z.string()).optional(),
-    mediums: z.record(shareChannelSchema, z.string()).optional(),
+    sources: z.partialRecord(shareChannelSchema, z.string()).optional(),
+    mediums: z.partialRecord(shareChannelSchema, z.string()).optional(),
   })
   .optional();
 
