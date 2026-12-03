@@ -63,7 +63,7 @@ Infer, and only ask about what is still unknown:
 ### Questions to ask (only the unanswered ones, one batch)
 
 1. **Content source:** Admindoor API URL (`BLOG_API_URL` — where does it live?) or a custom `getPosts()`?
-2. **Identity:** site `name`, canonical `url`, `description`; logo URL (default `{url}/logo.png`); optional `legalName`, `sameAs[]`, `twitterHandle`.
+2. **Identity:** site `name`, canonical `url`, `description`; logo URL (default `{url}/logo.png`); optional `legalName`, `sameAs[]`, `twitterHandle`, `titleTemplate` (set it to match the host's root title template, e.g. `"%s | Site"`; blog titles are absolute, so the root template is never applied to them).
 3. **Image hosts** for `images.remotePatterns` (CMS/CDN hostnames).
 4. **Routes:** keep `/blog`, `/blog/p/[page]`, `/blog/[slug]` or custom `routes.basePath`/`listingPath`?
 5. **Listing copy:** eyebrow/title/subtitle, posts per page, locale (default `en-IN`).
@@ -88,7 +88,7 @@ export const blogConfig = createBlogConfig({
     name: "…",
     url: "https://…",
     description: "…",
-    // logoUrl, legalName, sameAs, logoWidth, logoHeight, twitterHandle
+    // logoUrl, legalName, sameAs, logoWidth, logoHeight, twitterHandle, titleTemplate: "%s | Your Site"
   },
   content: { type: "admindoor", apiUrl: process.env.BLOG_API_URL ?? "" },
   // custom source: content: { async getPosts() { return [/* BlogPost[] */]; } },

@@ -7,6 +7,7 @@ import type { BlogPostUi } from "../components/ui-types";
 import type { BlogConfig } from "../core/config-schema";
 import { getSharedBlogDataLayer } from "../core/create-data-layer";
 import { resolveRelatedPosts } from "../core/related-posts";
+import { formatPageTitle } from "../seo/helpers";
 import { buildBlogPostMetadata } from "../seo/metadata";
 
 interface BlogPostPageParams {
@@ -38,7 +39,7 @@ export function createBlogPostPage(
       const post = await dataLayer.getPostBySlug(slug);
 
       if (!post) {
-        return { title: `${notFoundTitle} - ${config.site.name}` };
+        return { title: formatPageTitle(config, notFoundTitle) };
       }
 
       return buildBlogPostMetadata(config, post);

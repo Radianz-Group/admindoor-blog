@@ -9,6 +9,12 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 - Links in post content now keep exactly the `target` and `rel` the CMS sent. Before this, every link was given `target="_blank" rel="noopener noreferrer nofollow"`, whatever Admindoor sent. That made links to your own pages `nofollow`, so they counted for nothing in search.
 - TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
+- Blog page titles no longer show the site name twice when the site's root layout sets a title template (for example `%s | Site`). Every blog `<title>` is now returned as `{ absolute }`, so the root template isn't applied on top. Sites without a root template get the same titles as before.
+- `og:locale` is now in the Open Graph `language_TERRITORY` form (`en_IN`) instead of the BCP 47 form (`en-IN`). JSON-LD `inLanguage` is unchanged.
+
+### Added
+
+- `site.titleTemplate` sets the `<title>` format for blog pages. `%s` is the page title, and the default is `"%s - {site.name}"`. Use it to match the separator the rest of your site uses, for example `"%s | Your Site"`.
 
 ### Security
 

@@ -6,7 +6,13 @@ import type { AdmindoorContentResponse } from "../../src/adapters/admindoor/api-
 import type { BlogConfig } from "../../src/core/config-schema";
 import { buildListingMetadata } from "../../src/seo/listing-metadata";
 import { buildBlogPostMetadata } from "../../src/seo/metadata";
-import { serializeJsonLd } from "../../src/seo/helpers";
+import {
+  formatPageTitle,
+  serializeJsonLd,
+  toOpenGraphLocale,
+} from "../../src/seo/helpers";
+import { buildSearchMetadata } from "../../src/seo/search-metadata";
+import { createBlogConfig } from "../../src/next/create-blog-config";
 import { generateBlogSitemapEntries } from "../../src/seo/sitemap";
 import {
   buildBlogPostStructuredData,
@@ -127,7 +133,9 @@ describe("buildBlogPostMetadata", () => {
           "type": "article",
           "url": "https://www.example.com/blog/first-post",
         },
-        "title": "First Post SEO Title - Test Site",
+        "title": {
+          "absolute": "First Post SEO Title - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "SEO description for the first post.",
@@ -147,7 +155,7 @@ describe("buildBlogPostMetadata", () => {
     )!;
 
     expect(buildBlogPostMetadata(testConfig, postWithoutSeo)).toMatchObject({
-      title: "Second Post - Test Site",
+      title: { absolute: "Second Post - Test Site" },
       description: "A newer article with rich content.",
       openGraph: {
         title: "Second Post",
@@ -356,7 +364,9 @@ describe("buildListingMetadata", () => {
           "type": "website",
           "url": "https://www.example.com/blog/p/1",
         },
-        "title": "Insights & Updates - Test Site",
+        "title": {
+          "absolute": "Insights & Updates - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "Expert perspectives on finance and advisory.",
@@ -394,7 +404,9 @@ describe("buildListingMetadata", () => {
           "type": "website",
           "url": "https://www.example.com/blog/p/2",
         },
-        "title": "Insights & Updates — Page 2 - Test Site",
+        "title": {
+          "absolute": "Insights & Updates — Page 2 - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "Expert perspectives on finance and advisory.",
@@ -427,5 +439,67 @@ describe("generateBlogSitemapEntries", () => {
         lastModified: "2024-03-10T00:00:00.000Z",
       },
     ]);
+  });
+});
+
+describe("page titles", () => {
+  it("formats every blog title as absolute so host templates are not applied twice", () => {
+    expect(buildBlogPostMetadata(testConfig, testPost).title).toEqual({
+      absolute: "First Post SEO Title - Test Site",
+    });
+    expect(buildSearchMetadata(testConfig).title).toEqual({
+      absolute: "Search - Test Site",
+    });
+  });
+
+  it("uses site.titleTemplate when set", () => {
+    const config: BlogConfig = {
+      ...testConfig,
+      site: { ...testConfig.site, titleTemplate: "%s | Test Site" },
+    };
+
+    expect(buildBlogPostMetadata(config, testPost).title).toEqual({
+      absolute: "First Post SEO Title | Test Site",
+    });
+    expect(buildListingMetadata(config, 2, 3).title).toEqual({
+      absolute: "Insights & Updates — Page 2 | Test Site",
+    });
+  });
+
+  it("keeps $ sequences in titles literal", () => {
+    expect(formatPageTitle(testConfig, "Save $& now $1")).toEqual({
+      absolute: "Save $& now $1 - Test Site",
+    });
+  });
+
+  it("rejects a titleTemplate without %s", () => {
+    expect(() =>
+      createBlogConfig({
+        ...testConfig,
+        site: { ...testConfig.site, titleTemplate: "Blog" },
+      }),
+    ).toThrow(/titleTemplate/);
+  });
+});
+
+describe("og:locale", () => {
+  it.each([
+    ["en-IN", "en_IN"],
+    ["en-us", "en_US"],
+    ["en_HK", "en_HK"],
+    ["fr", "fr"],
+  ])("converts %s to %s", (input, expected) => {
+    expect(toOpenGraphLocale(input)).toBe(expected);
+  });
+
+  it("emits the Open Graph form on post and listing metadata", () => {
+    const config: BlogConfig = { ...testConfig, locale: "en-IN" };
+
+    expect(buildBlogPostMetadata(config, testPost).openGraph).toMatchObject({
+      locale: "en_IN",
+    });
+    expect(buildListingMetadata(config, 1, 1).openGraph).toMatchObject({
+      locale: "en_IN",
+    });
   });
 });

@@ -9,6 +9,20 @@ export function getSiteMetadataBase(config: BlogConfig): URL {
   return new URL(config.site.url);
 }
 
+/**
+ * Full `<title>` for a blog page, from `site.titleTemplate` (default
+ * `"%s - {site.name}"`). Returned as `absolute` so the host's root layout
+ * title template does not add the site name a second time.
+ */
+export function formatPageTitle(
+  config: BlogConfig,
+  title: string,
+): { absolute: string } {
+  const template = config.site.titleTemplate ?? `%s - ${config.site.name}`;
+  // A replacer function keeps `$&`, `$1` etc. in titles literal.
+  return { absolute: template.replace("%s", () => title) };
+}
+
 export function getBlogPostSeoTitle(post: BlogPost): string {
   return post.seo?.title?.trim() || post.title.trim();
 }
@@ -37,6 +51,18 @@ export function toAbsoluteSiteUrl(siteUrl: string, path: string): string {
   const base = siteUrl.replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${base}${normalizedPath}`;
+}
+
+/**
+ * Converts a BCP 47 locale (`en-IN`) to the `language_TERRITORY` form Open
+ * Graph expects for `og:locale` (`en_IN`).
+ */
+export function toOpenGraphLocale(locale: string): string {
+  const [language, region] = locale.trim().split(/[-_]/);
+  if (!language) return locale;
+  return region
+    ? `${language.toLowerCase()}_${region.toUpperCase()}`
+    : language.toLowerCase();
 }
 
 /** Normalizes a Twitter/X handle to the `@name` form expected by metadata. */

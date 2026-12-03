@@ -12,6 +12,7 @@ import {
   isValidPage,
   parsePageNumber,
 } from "../core/pagination";
+import { formatPageTitle } from "../seo/helpers";
 import { buildListingMetadata } from "../seo/listing-metadata";
 
 interface BlogListingPageParams {
@@ -46,14 +47,14 @@ export function createBlogListingPage(
       const page = parsePageNumber(pageParam);
 
       if (!page) {
-        return { title: `Blog not found - ${config.site.name}` };
+        return { title: formatPageTitle(config, "Blog not found") };
       }
 
       const posts = await dataLayer.getAllPosts();
       const totalPages = getTotalPages(posts.length, postsPerPage);
 
       if (!isValidPage(page, totalPages)) {
-        return { title: `Blog not found - ${config.site.name}` };
+        return { title: formatPageTitle(config, "Blog not found") };
       }
 
       return buildListingMetadata(config, page, totalPages);

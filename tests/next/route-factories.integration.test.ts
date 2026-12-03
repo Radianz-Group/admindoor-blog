@@ -116,7 +116,7 @@ describe("route factories", () => {
     });
 
     expect(metadata).toMatchObject({
-      title: "Blog - Test Site",
+      title: { absolute: "Blog - Test Site" },
       description: "Latest posts",
       alternates: { canonical: "/blog/p/1" },
     });
@@ -169,7 +169,7 @@ describe("route factories", () => {
     const metadata = await search.generateMetadata();
 
     expect(metadata).toMatchObject({
-      title: "Search - Test Site",
+      title: { absolute: "Search - Test Site" },
       robots: { index: false, follow: true },
     });
   });

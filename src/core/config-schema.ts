@@ -12,6 +12,17 @@ const siteSchema = z.object({
   logoWidth: z.number().int().positive().optional(),
   logoHeight: z.number().int().positive().optional(),
   twitterHandle: z.string().optional(),
+  /**
+   * `<title>` format for blog pages; `%s` is the page title. Defaults to
+   * `"%s - {name}"`. Blog titles are absolute, so the host's root layout
+   * title template is not applied on top of this.
+   */
+  titleTemplate: z
+    .string()
+    .refine((value) => value.includes("%s"), {
+      message: 'site.titleTemplate must contain "%s"',
+    })
+    .optional(),
 });
 
 const routesSchema = z

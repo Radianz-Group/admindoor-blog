@@ -70,7 +70,7 @@ export const blogConfig = createBlogConfig({
     subtitle: "Latest articles from our team.",
     postsPerPage: 12, // default 12
   },
-  locale: "en-IN", // default en-IN
+  locale: "en-IN", // default en-IN; set to your site's language and region
   postPage: {
     notFoundTitle: "Article not found",
     // afterContent: <YourSiteCta />, // optional React slot
@@ -292,13 +292,13 @@ Build fails loudly if the API returns a non-OK response. An empty `apiUrl` yield
 
 Content and routing (not visual theme — see [Theming](#theming--ui-customization)):
 
-- **Site / Organization** — `blogConfig.site` (`name`, `url`, `logoUrl` → defaults to `{site.url}/logo.png`, `description`, `legalName`, `sameAs`, `logoWidth`/`logoHeight`, `twitterHandle`)
+- **Site / Organization** — `blogConfig.site` (`name`, `url`, `logoUrl` → defaults to `{site.url}/logo.png`, `description`, `legalName`, `sameAs`, `logoWidth`/`logoHeight`, `twitterHandle`, `titleTemplate`). `titleTemplate` sets the `<title>` format for blog pages: `%s` is the page title, and the default is `"%s - {site.name}"`. Blog titles are absolute, so your root layout's title template isn't applied on top of them. Set `titleTemplate` to match it instead, for example `"%s | Your Site"`.
 - **Listing copy** — `blogConfig.listing` (`title`, `subtitle`, `eyebrow`, `emptyMessage`)
 - **Post CTA** — `blogConfig.postPage.afterContent` (React node rendered after related posts)
 - **Share button** — `blogConfig.postPage.share` (`enabled`, `platforms`, `getUrl`). The shared URL defaults to `site.url` + post path; `getUrl: (post, defaultUrl) => string` overrides it (e.g. `` `${defaultUrl}?utm_source=share` ``). An empty result falls back to the default.
 - **Share link UTM tags** — off by default. Set `postPage.share.utm: { enabled: true }` and every share link gets `utm_source` (the platform; `copy_link` / `native_share` for the copy field and native sheet), `utm_medium` (`social`, `email` for email), `utm_campaign` (`blog_share`) and `utm_content` (post slug). Tune with `medium`, `campaign`, `term`, `content` (string or `(post) => string`), `sources` and `mediums` (per-channel overrides). Existing `utm_*` params on the URL are never overwritten.
 - **Routes** — `blogConfig.routes.basePath` (default `/blog`), `listingPath` (default `/blog/p`)
-- **Locale** — `blogConfig.locale` for date formatting (default `en-IN`)
+- **Locale** — `blogConfig.locale`, a BCP 47 tag such as `en-US` (default `en-IN`). It sets the format of post dates, the Article JSON-LD `inLanguage`, and `og:locale` (written as `en_US`, as Open Graph requires). Set it to your site's language and region. The package doesn't read it from Admindoor, whose blog API sends no locale.
 
 Do **not** put colors or class maps in `createBlogConfig`. Use CSS tokens and/or the `ui` prop below.
 
