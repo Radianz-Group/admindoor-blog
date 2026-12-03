@@ -71,6 +71,7 @@ Maintainers handle versioning and publishing. To cut a release:
 1. Bump `version` in `package.json` and move the `Unreleased` changelog entries under the new version.
 2. Merge to `master`, then push a matching tag (`v1.2.0` for `"version": "1.2.0"`).
 3. The [Publish workflow](./.github/workflows/publish.yml) builds, tests and publishes to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers) with provenance. No npm token is stored in the repo. Publishing from a laptop is not supported.
+4. Once npm publish succeeds, the same workflow creates a GitHub Release for the tag, using that version's `CHANGELOG.md` section as the release notes. Versions with a pre-release suffix (such as `1.1.0-beta.1`) are marked as pre-releases.
 
 ## License
 
