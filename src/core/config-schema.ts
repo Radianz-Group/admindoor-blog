@@ -27,8 +27,12 @@ const siteSchema = z.object({
 
 const routesSchema = z
   .object({
+    /** Blog index (listing page 1) and post prefix. Default `/blog`. */
     basePath: z.string().optional(),
+    /** Prefix for listing pages 2 and up. Default `/blog/p`. */
     listingPath: z.string().optional(),
+    /** Search page. Default `{basePath}/search`. */
+    searchPath: z.string().optional(),
   })
   .optional();
 
@@ -60,21 +64,27 @@ const searchSchema = z
   })
   .optional();
 
-const admindoorContentSchema = z.object({
-  type: z.literal("admindoor"),
-  apiUrl: z.string(),
-});
+const REMOVED_ADMINDOOR_SHORTHAND =
+  'content: { type: "admindoor", apiUrl } was removed in 2.0. Use ' +
+  'content: createAdmindoorSource({ projectId }) from "admindoor-blog/adapters/admindoor", ' +
+  "or any object with a getPosts() method.";
 
-const customContentSchema = z.custom<BlogContentSource>(
+/** Any object with `getPosts()`; the Admindoor adapter is one of them. */
+const contentSchema = z.custom<BlogContentSource>(
   (value) =>
     typeof value === "object" &&
     value !== null &&
     "getPosts" in value &&
     typeof (value as BlogContentSource).getPosts === "function",
-  { message: "Invalid BlogContentSource" },
+  {
+    error: (issue) =>
+      typeof issue.input === "object" &&
+      issue.input !== null &&
+      (issue.input as { type?: unknown }).type === "admindoor"
+        ? REMOVED_ADMINDOOR_SHORTHAND
+        : "content must be an object with a getPosts() method",
+  },
 );
-
-const contentSchema = z.union([admindoorContentSchema, customContentSchema]);
 
 /** Resolve the URL shared for a post; receives the default (site url + post path). */
 export type BlogShareUrlResolver = (post: BlogPost, defaultUrl: string) => string;

@@ -18,7 +18,8 @@ export interface BlogSearchExperienceProps {
   records: BlogSearchRecord[];
   initialQuery: string;
   weights: BlogSearchFieldWeights;
-  basePath: string;
+  /** Search page path, e.g. `/blog/search`. */
+  searchPath: string;
   listingPageOneUrl: string;
   queryParam: string;
   maxQueryLength: number;
@@ -34,7 +35,7 @@ export function BlogSearchExperience({
   records,
   initialQuery,
   weights,
-  basePath,
+  searchPath,
   listingPageOneUrl,
   queryParam,
   maxQueryLength,
@@ -75,7 +76,7 @@ export function BlogSearchExperience({
 
   function handleSearch(nextQuery: string) {
     const searchParams = new URLSearchParams({ [queryParam]: nextQuery });
-    window.history.pushState(null, "", `${basePath}?${searchParams.toString()}`);
+    window.history.pushState(null, "", `${searchPath}?${searchParams.toString()}`);
     setQuery(nextQuery);
     setHasSyncedFromUrl(true);
   }
@@ -84,7 +85,7 @@ export function BlogSearchExperience({
     <>
       <BlogSection>
         <BlogSearchInput
-          basePath={basePath}
+          searchPath={searchPath}
           listingPageOneUrl={listingPageOneUrl}
           queryParam={queryParam}
           maxQueryLength={maxQueryLength}

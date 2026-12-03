@@ -14,7 +14,8 @@ import { cn } from "./primitives/cn";
 import type { BlogSearchClassNames } from "./ui-types";
 
 export interface BlogSearchInputProps {
-  basePath: string;
+  /** Search page path, e.g. `/blog/search`. */
+  searchPath: string;
   listingPageOneUrl: string;
   queryParam: string;
   maxQueryLength: number;
@@ -25,7 +26,7 @@ export interface BlogSearchInputProps {
 }
 
 export function BlogSearchInput({
-  basePath,
+  searchPath,
   listingPageOneUrl,
   queryParam,
   maxQueryLength,
@@ -58,7 +59,7 @@ export function BlogSearchInput({
     }
 
     const searchParams = new URLSearchParams({ [queryParam]: normalizedQuery });
-    router.push(`${basePath}?${searchParams.toString()}`);
+    router.push(`${searchPath}?${searchParams.toString()}`);
   }
 
   return (

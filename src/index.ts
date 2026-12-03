@@ -26,6 +26,12 @@ export { createBlogConfig, type BlogConfigInput } from "./next/create-blog-confi
 export { createBlogDataLayer } from "./core/create-data-layer";
 export { formatPostDate } from "./core/dates";
 export {
+  CLEAN_SLUG_PATTERN,
+  formatSlugIssue,
+  validatePostSlugs,
+  type SlugIssue,
+} from "./core/slugs";
+export {
   buildSearchIndex,
   buildSearchRecords,
   searchPosts,
@@ -39,6 +45,8 @@ export {
   truncateSearchQuery,
 } from "./core/search-query";
 export {
+  getListingPageFromParam,
+  getListingParamForPage,
   getPageNumbers,
   getPostsForPage,
   getTotalPages,

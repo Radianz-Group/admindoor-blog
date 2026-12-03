@@ -1,0 +1,208 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import sampleResponse from "../../fixtures/admindoor/sample-response.json";
+import {
+  createAdmindoorSource,
+  fetchAdmindoorBlogContent,
+} from "../../../src/adapters/admindoor/create-source";
+import { getAdmindoorBlogApiUrl } from "../../../src/adapters/admindoor/endpoints";
+import {
+  clearAdmindoorFetchMemo,
+  fetchAdmindoorJsonOnce,
+} from "../../../src/adapters/admindoor/fetch-once";
+
+type Reply = { status: number; body?: string; headers?: Record<string, string> };
+
+let server: http.Server;
+let baseUrl: string;
+let replies: Reply[] = [];
+let requests: string[] = [];
+let cacheDir: string;
+const payload = JSON.stringify(sampleResponse);
+
+beforeAll(async () => {
+  server = http.createServer((request, response) => {
+    requests.push(request.url ?? "");
+    const reply = replies.shift() ?? { status: 200, body: payload };
+    response.writeHead(reply.status, reply.headers);
+    response.end(reply.body ?? "");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+beforeEach(() => {
+  replies = [];
+  requests = [];
+  cacheDir = mkdtempSync(path.join(tmpdir(), "admindoor-blog-test-"));
+  clearAdmindoorFetchMemo();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  rmSync(cacheDir, { recursive: true, force: true });
+});
+
+let urlCounter = 0;
+/** A fresh URL per test, so the in-memory cache never carries over. */
+function nextUrl(): string {
+  return `${baseUrl}/api/v1/project-${++urlCounter}/content`;
+}
+
+describe("createAdmindoorSource with data", () => {
+  it("normalizes a payload you pass, without fetching", async () => {
+    const posts = await createAdmindoorSource({ data: sampleResponse }).getPosts();
+
+    expect(posts.map((post) => post.slug)).toEqual(["second-post", "first-post"]);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("accepts a function returning the payload", async () => {
+    const source = createAdmindoorSource({ data: async () => sampleResponse });
+
+    expect(await source.getPosts()).toHaveLength(2);
+  });
+
+  it("rejects a payload without a blogs array", async () => {
+    const source = createAdmindoorSource({ data: {} as never });
+
+    await expect(source.getPosts()).rejects.toThrow(/no "blogs" array/);
+  });
+
+  it("explains a missing project ID", async () => {
+    await expect(createAdmindoorSource({ projectId: "  " }).getPosts()).rejects.toThrow(
+      /projectId, an apiUrl or data/,
+    );
+  });
+});
+
+describe("createAdmindoorSource fetching", () => {
+  it("builds the blog API URL from a project ID", () => {
+    expect(getAdmindoorBlogApiUrl("abc123")).toBe(
+      "https://www.admindoor.com/api/v1/abc123/content",
+    );
+  });
+
+  it("fetches once for concurrent and repeated calls", async () => {
+    const apiUrl = nextUrl();
+    const a = createAdmindoorSource({ apiUrl });
+    const b = createAdmindoorSource(apiUrl);
+
+    const [first, second] = await Promise.all([a.getPosts(), b.getPosts()]);
+    await a.getPosts();
+
+    expect(first).toHaveLength(2);
+    expect(second).toHaveLength(2);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("decodes gzip responses", async () => {
+    replies = [
+      {
+        status: 200,
+        body: gzipSync(payload) as unknown as string,
+        headers: { "content-encoding": "gzip" },
+      },
+    ];
+
+    expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
+      2,
+    );
+  });
+
+  it("retries a 429 and honours Retry-After", async () => {
+    replies = [{ status: 429, headers: { "retry-after": "0" } }];
+
+    expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
+      2,
+    );
+    expect(requests).toHaveLength(2);
+  });
+
+  it("does not retry a 404", async () => {
+    replies = [{ status: 404 }];
+
+    await expect(
+      createAdmindoorSource({ apiUrl: nextUrl() }).getPosts(),
+    ).rejects.toThrow(/404/);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("does not cache a failure", async () => {
+    const apiUrl = nextUrl();
+    replies = [{ status: 500 }];
+
+    await expect(fetchAdmindoorBlogContent({ apiUrl, maxAttempts: 1 })).rejects.toThrow(
+      /500/,
+    );
+    expect((await fetchAdmindoorBlogContent({ apiUrl })).blogs).toHaveLength(3);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("rejects invalid JSON", async () => {
+    replies = [{ status: 200, body: "<html>maintenance</html>" }];
+
+    await expect(
+      createAdmindoorSource({ apiUrl: nextUrl() }).getPosts(),
+    ).rejects.toThrow(/invalid JSON/);
+  });
+});
+
+describe("fetchAdmindoorJsonOnce during next build", () => {
+  it("shares one payload between workers of a build and refetches for the next build", async () => {
+    const url = nextUrl();
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    vi.stubEnv("NEXT_PRIVATE_START_TIME", "1000");
+
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    // Another worker of the same build: new process memory, same disk cache.
+    clearAdmindoorFetchMemo();
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    expect(requests).toHaveLength(1);
+
+    // A later build that restored the cache directory.
+    vi.stubEnv("NEXT_PRIVATE_START_TIME", "2000");
+    clearAdmindoorFetchMemo();
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    expect(requests).toHaveLength(2);
+
+    // The earlier build's payload is cleaned up.
+    expect(readdirSync(cacheDir).filter((name) => name.endsWith(".json"))).toEqual([
+      expect.stringContaining("build-2000"),
+    ]);
+  });
+
+  it("fetches without a disk cache when the directory can't be written", async () => {
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    const blocker = path.join(cacheDir, "file");
+    await import("node:fs/promises").then((fs) => fs.writeFile(blocker, ""));
+
+    const data = await fetchAdmindoorJsonOnce<{ blogs: unknown[] }>(nextUrl(), {
+      cacheDir: path.join(blocker, "nested"),
+    });
+
+    expect(data.blogs).toHaveLength(3);
+  });
+});

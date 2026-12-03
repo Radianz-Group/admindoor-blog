@@ -10,7 +10,7 @@ import {
   DEFAULT_SEARCH_QUERY_PARAM,
 } from "admindoor-blog/constants";
 import {
-  getBlogBasePath,
+  getBlogSearchPath,
   getListingBasePath,
   getListingPageUrl,
   getPostUrl,
@@ -85,7 +85,7 @@ export function BlogListingPage({
       {config.search?.enabled ? (
         <BlogSection>
           <BlogSearchInput
-            basePath={getBlogBasePath(config)}
+            searchPath={getBlogSearchPath(config)}
             listingPageOneUrl={getListingPageUrl(config, 1)}
             queryParam={config.search.queryParam ?? DEFAULT_SEARCH_QUERY_PARAM}
             maxQueryLength={
@@ -138,6 +138,7 @@ export function BlogListingPage({
           currentPage={currentPage}
           totalPages={totalPages}
           basePath={listingBasePath}
+          firstPageHref={getListingPageUrl(config, 1)}
           classNames={classNames?.pagination}
         />
       </BlogSection>

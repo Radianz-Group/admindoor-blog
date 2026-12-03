@@ -1,32 +1,106 @@
-import type { BlogContentSource } from "../../core/types";
+import type { BlogContentSource, BlogPost } from "../../core/types";
 import type { AdmindoorContentResponse } from "./api-types";
+import { getAdmindoorBlogApiUrl } from "./endpoints";
+import { fetchAdmindoorJsonOnce, type AdmindoorFetchOptions } from "./fetch-once";
 import { normalizeAdmindoorPost, sortPostsByDate } from "./normalize";
 
-export function createAdmindoorSource(apiUrl: string): BlogContentSource {
+/** Where the adapter gets the blog API URL from: a project ID or a full URL. */
+export interface AdmindoorEndpointOptions {
+  /** Admindoor project ID. The URL is `https://www.admindoor.com/api/v1/{projectId}/content`. */
+  projectId?: string;
+  /** Full blog API URL. Takes precedence over `projectId`. */
+  apiUrl?: string;
+}
+
+/** A blog API payload, or a function that returns one. */
+export type AdmindoorContentInput =
+  | AdmindoorContentResponse
+  | (() => AdmindoorContentResponse | Promise<AdmindoorContentResponse>);
+
+export interface AdmindoorSourceOptions
+  extends AdmindoorEndpointOptions, AdmindoorFetchOptions {
+  /**
+   * Your own copy of the blog API payload. When set, the adapter doesn't
+   * fetch: it only normalizes what you pass. Use it to fetch yourself, to read
+   * a snapshot from disk, or to change posts before the package sees them
+   * (see `fetchAdmindoorBlogContent`).
+   */
+  data?: AdmindoorContentInput;
+}
+
+function resolveApiUrl(options: AdmindoorEndpointOptions): string {
+  const apiUrl = options.apiUrl?.trim();
+  if (apiUrl) return apiUrl;
+  if (options.projectId?.trim()) return getAdmindoorBlogApiUrl(options.projectId);
+  throw new Error(
+    "[admindoor-blog] The Admindoor source needs a projectId, an apiUrl or data. " +
+      "Check that the project ID environment variable is set.",
+  );
+}
+
+function assertContentResponse(
+  value: unknown,
+): asserts value is AdmindoorContentResponse {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !Array.isArray((value as AdmindoorContentResponse).blogs)
+  ) {
+    throw new Error(
+      '[admindoor-blog] The Admindoor blog payload has no "blogs" array. ' +
+        "Check the API URL or the data you passed.",
+    );
+  }
+}
+
+/**
+ * Fetches the raw blog API payload, once per build (see `fetchAdmindoorJsonOnce`).
+ * Use it with `createAdmindoorSource({ data })` to change posts before the
+ * package normalizes them.
+ */
+export async function fetchAdmindoorBlogContent(
+  options: AdmindoorEndpointOptions & AdmindoorFetchOptions,
+): Promise<AdmindoorContentResponse> {
+  const payload = await fetchAdmindoorJsonOnce(resolveApiUrl(options), options);
+  assertContentResponse(payload);
+  return payload;
+}
+
+/** Normalizes a blog API payload into posts, newest first. Invalid posts are left out. */
+export function normalizeAdmindoorResponse(
+  response: AdmindoorContentResponse,
+): BlogPost[] {
+  assertContentResponse(response);
+  const posts = (response.blogs ?? [])
+    .map((item) => normalizeAdmindoorPost(item))
+    .filter((post): post is BlogPost => post !== null);
+  return sortPostsByDate(posts);
+}
+
+/**
+ * Content source for Admindoor blogs.
+ *
+ * - `{ projectId }` or `{ apiUrl }`: the package fetches the posts once per
+ *   build, retrying rate limits, with no page made dynamic.
+ * - `{ data }`: you supply the payload and the package only normalizes it.
+ *
+ * A string is read as `{ apiUrl }`.
+ */
+export function createAdmindoorSource(
+  options: AdmindoorSourceOptions | string,
+): BlogContentSource {
+  const resolved: AdmindoorSourceOptions =
+    typeof options === "string" ? { apiUrl: options } : options;
+
   return {
     async getPosts() {
-      const trimmedUrl = apiUrl.trim();
-
-      if (!trimmedUrl) {
-        return [];
+      if (resolved.data !== undefined) {
+        const data =
+          typeof resolved.data === "function" ? await resolved.data() : resolved.data;
+        return normalizeAdmindoorResponse(data);
       }
 
-      const response = await fetch(trimmedUrl, { cache: "no-store" });
-
-      if (!response.ok) {
-        throw new Error(
-          `Failed to fetch blog posts: ${response.status} ${response.statusText}`,
-        );
-      }
-
-      const data = (await response.json()) as AdmindoorContentResponse;
-      const items = Array.isArray(data.blogs) ? data.blogs : [];
-
-      const posts = items
-        .map((item) => normalizeAdmindoorPost(item))
-        .filter((post): post is NonNullable<typeof post> => post !== null);
-
-      return sortPostsByDate(posts);
+      return normalizeAdmindoorResponse(await fetchAdmindoorBlogContent(resolved));
     },
   };
 }

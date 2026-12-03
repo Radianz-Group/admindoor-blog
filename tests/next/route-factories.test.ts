@@ -5,7 +5,7 @@ import { getBlogRedirects } from "../../src/next/redirects";
 
 const baseInput = {
   site: { name: "Test Site", url: "https://www.example.com" },
-  content: { type: "admindoor" as const, apiUrl: "https://api.example.com/blogs" },
+  content: { getPosts: async () => [] },
 };
 
 describe("createBlogConfig", () => {
@@ -34,50 +34,64 @@ describe("createBlogConfig", () => {
 });
 
 describe("getBlogRedirects", () => {
-  it("redirects the blog base path to listing page 1", () => {
-    const config = createBlogConfig(baseInput);
-
-    expect(getBlogRedirects(config)).toEqual([
-      {
-        source: "/blog",
-        destination: "/blog/p/1",
-        permanent: true,
-      },
+  it("redirects listing page 1 to the blog index", () => {
+    expect(getBlogRedirects(createBlogConfig(baseInput))).toEqual([
+      { source: "/blog/p/1", destination: "/blog", permanent: true },
     ]);
   });
 
   it("respects custom route paths", () => {
     const config = createBlogConfig({
       ...baseInput,
-      routes: {
-        basePath: "/articles",
-        listingPath: "/articles/page",
-      },
+      routes: { basePath: "/articles", listingPath: "/articles/page" },
     });
 
     expect(getBlogRedirects(config)).toEqual([
-      {
-        source: "/articles",
-        destination: "/articles/page/1",
-        permanent: true,
-      },
+      { source: "/articles/page/1", destination: "/articles", permanent: true },
     ]);
   });
 
-  it("only redirects a search-enabled blog when the query is absent", () => {
+  it("sends old /blog?q= search links to the search page when search is on", () => {
     const config = createBlogConfig({
       ...baseInput,
       search: { enabled: true, queryParam: "search" },
     });
 
     expect(getBlogRedirects(config)).toEqual([
+      { source: "/blog/p/1", destination: "/blog", permanent: true },
       {
         source: "/blog",
-        destination: "/blog/p/1",
+        destination: "/blog/search",
         permanent: true,
-        missing: [{ type: "query", key: "search" }],
+        has: [{ type: "query", key: "search" }],
       },
     ]);
+  });
+
+  it("accepts just the route and search settings, for next.config", () => {
+    expect(getBlogRedirects({ routes: { basePath: "/news" } })).toEqual([
+      { source: "/blog/p/1", destination: "/news", permanent: true },
+    ]);
+  });
+});
+
+describe("createBlogConfig content", () => {
+  it("explains how to migrate from the removed admindoor shorthand", () => {
+    expect(() =>
+      createBlogConfig({
+        ...baseInput,
+        content: { type: "admindoor", apiUrl: "https://x.example" },
+      } as unknown as Parameters<typeof createBlogConfig>[0]),
+    ).toThrow(/createAdmindoorSource/);
+  });
+
+  it("rejects content without getPosts", () => {
+    expect(() =>
+      createBlogConfig({
+        ...baseInput,
+        content: {},
+      } as unknown as Parameters<typeof createBlogConfig>[0]),
+    ).toThrow(/getPosts/);
   });
 });
 

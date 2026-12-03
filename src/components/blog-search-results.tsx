@@ -77,7 +77,7 @@ export function BlogSearchResults({
 
   const title = `Search results for “${query}”`;
   const articles = results.map((post) => ({
-    href: `${postBasePath}/${post.slug}`,
+    href: `${postBasePath}/${encodeURIComponent(post.slug)}`,
     title: post.title,
     description: post.excerpt,
     date: formatPostDate(post.publishedAt, locale),

@@ -36,7 +36,7 @@ const testConfig: BlogConfig = {
     logoHeight: 512,
     twitterHandle: "@testsite",
   },
-  content: { type: "admindoor", apiUrl: "https://api.example.com/blogs" },
+  content: { getPosts: async () => [] },
   listing: {
     title: "Insights & Updates",
     subtitle: "Expert perspectives on finance and advisory.",
@@ -227,10 +227,10 @@ describe("buildBlogPostStructuredData", () => {
           ],
           "inLanguage": "en",
           "isPartOf": {
-            "@id": "https://www.example.com/blog/p/1#blog",
+            "@id": "https://www.example.com/blog#blog",
             "@type": "Blog",
             "name": "Insights & Updates",
-            "url": "https://www.example.com/blog/p/1",
+            "url": "https://www.example.com/blog",
           },
           "keywords": "finance, advisory",
           "mainEntityOfPage": {
@@ -263,7 +263,7 @@ describe("buildBlogPostStructuredData", () => {
             },
             {
               "@type": "ListItem",
-              "item": "https://www.example.com/blog/p/1",
+              "item": "https://www.example.com/blog",
               "name": "Insights & Updates",
               "position": 2,
             },
@@ -307,7 +307,7 @@ describe("buildListingStructuredData", () => {
         "@type": "CollectionPage",
         name: "Insights & Updates",
         description: "Expert perspectives on finance and advisory.",
-        url: "https://www.example.com/blog/p/1",
+        url: "https://www.example.com/blog",
         isPartOf: {
           "@type": "WebSite",
           "@id": "https://www.example.com#website",
@@ -344,7 +344,7 @@ describe("buildListingMetadata", () => {
     expect(buildListingMetadata(testConfig, 1, 2)).toMatchInlineSnapshot(`
       {
         "alternates": {
-          "canonical": "/blog/p/1",
+          "canonical": "/blog",
           "next": "/blog/p/2",
         },
         "description": "Expert perspectives on finance and advisory.",
@@ -362,7 +362,7 @@ describe("buildListingMetadata", () => {
           "siteName": "Test Site",
           "title": "Insights & Updates",
           "type": "website",
-          "url": "https://www.example.com/blog/p/1",
+          "url": "https://www.example.com/blog",
         },
         "title": {
           "absolute": "Insights & Updates - Test Site",
@@ -385,7 +385,7 @@ describe("buildListingMetadata", () => {
       {
         "alternates": {
           "canonical": "/blog/p/2",
-          "prev": "/blog/p/1",
+          "prev": "/blog",
         },
         "description": "Expert perspectives on finance and advisory.",
         "metadataBase": "https://www.example.com/",
@@ -429,7 +429,7 @@ describe("generateBlogSitemapEntries", () => {
     ];
 
     expect(generateBlogSitemapEntries(testConfig, posts)).toEqual([
-      { url: "https://www.example.com/blog/p/1" },
+      { url: "https://www.example.com/blog" },
       {
         url: "https://www.example.com/blog/first-post",
         lastModified: "2024-02-01T00:00:00.000Z",

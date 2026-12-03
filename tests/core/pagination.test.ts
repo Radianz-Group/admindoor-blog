@@ -72,6 +72,22 @@ describe("parsePageNumber", () => {
     expect(parsePageNumber("abc")).toBeNull();
     expect(parsePageNumber("")).toBeNull();
   });
+
+  it("rejects non-canonical forms so each page has one URL", () => {
+    for (const value of [
+      "01",
+      "1.0",
+      "+1",
+      " 1",
+      "1 ",
+      "1e1",
+      "0x1",
+      "2abc",
+      "99999999999999999999",
+    ]) {
+      expect(parsePageNumber(value)).toBeNull();
+    }
+  });
 });
 
 describe("isValidPage", () => {
