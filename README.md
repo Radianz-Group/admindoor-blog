@@ -6,7 +6,7 @@
 
 Full-stack SSG blog package for the Next.js App Router. Supply a config plus listing, post and OG image route files; the package handles data fetching, TipTap rendering, SEO metadata, JSON-LD, UI and static generation.
 
-Built and maintained by [Radianzz](https://radianzz.com) as the blog setup kit for [Admindoor](https://admindoor.com), a content management platform. Admindoor is optional: the package ships an Admindoor adapter, but any source that implements `BlogContentSource` works (see [Content source](#1-blog-config)).
+Built and maintained by [Radianzz](https://radianzz.com) as the blog setup kit for [Admindoor](https://admindoor.com), a content management platform. Admindoor is optional: the package ships an Admindoor adapter, but any source that implements `BlogContentSource` works (see [Content sources](#content-sources)).
 
 Requires **Node ≥ 20** and **Next.js ≥ 16**.
 
@@ -42,7 +42,8 @@ pnpm add sharp
 Create `src/lib/blog-config.ts`:
 
 ```ts
-import { createBlogConfig } from "admindoor-blog/next";
+import { createBlogConfig } from "admindoor-blog";
+import { createAdmindoorSource } from "admindoor-blog/adapters/admindoor";
 
 export const blogConfig = createBlogConfig({
   site: {
@@ -59,11 +60,11 @@ export const blogConfig = createBlogConfig({
     logoWidth: 512, // optional — ImageObject dims
     logoHeight: 512,
     twitterHandle: "@yoursite", // optional — twitter:site
+    // titleTemplate: "%s | Your Site", // optional — match your root layout's title template
   },
-  content: {
-    type: "admindoor",
-    apiUrl: process.env.BLOG_API_URL ?? "",
-  },
+  content: createAdmindoorSource({
+    projectId: process.env.NEXT_PUBLIC_ADMINDOOR_PROJECT_ID,
+  }),
   listing: {
     eyebrow: "Blog",
     title: "Insights & Updates",
@@ -78,9 +79,49 @@ export const blogConfig = createBlogConfig({
 });
 ```
 
-Set `BLOG_API_URL` to your Admindoor (or compatible) JSON endpoint. The package fetches at build/request time (in-memory cached per process; not persisted in Next.js fetch cache).
+`next.config.ts` imports this file for redirects, so import `createBlogConfig` from the package root (`admindoor-blog`), not from `admindoor-blog/next`, which needs the Next.js runtime.
 
-For a custom source, pass a `BlogContentSource` object instead of `{ type: "admindoor", apiUrl }`:
+#### Content sources
+
+The blog is a statically generated site first; Admindoor is one way to feed it. `content` takes any object with a `getPosts()` method that returns `BlogPost[]`.
+
+**Admindoor, fetched by the package.** `createAdmindoorSource({ projectId })` (or `{ apiUrl }` for a full URL) fetches the blog API:
+
+- **Once per `next build`.** Static generation runs in several worker processes; they share one payload through a lock file in `.next/cache/admindoor-blog`, so a build makes one request however many pages it renders. Each build fetches fresh: a payload from an earlier build is never reused, even when the host restores `.next/cache`.
+- **Without making pages dynamic.** It uses Node's `https` module rather than Next.js's patched `fetch`, so route files don't need `dynamic = "force-static"` or `revalidate`, and nothing lands in Next.js's data cache.
+- **With retries.** `429` and `5xx` responses and network errors are retried with backoff, honouring `Retry-After`. A failed fetch is never cached.
+- **In development** (`next dev`) the payload is reused for 5 minutes, so hot reloads don't hit Admindoor's rate limit. A running server (`next start`) keeps it in memory for 5 minutes.
+
+| Option                 | Default                      | What it does                                           |
+| ---------------------- | ---------------------------- | ------------------------------------------------------ |
+| `projectId`            | —                            | Builds `https://www.admindoor.com/api/v1/{id}/content` |
+| `apiUrl`               | —                            | Full blog API URL; wins over `projectId`               |
+| `data`                 | —                            | Your own payload; see below                            |
+| `cacheDir`             | `.next/cache/admindoor-blog` | Where build and dev caches go                          |
+| `devCacheMaxAgeMs`     | 5 minutes                    | How long `next dev` reuses a payload                   |
+| `runtimeCacheMaxAgeMs` | 5 minutes                    | How long `next start` reuses a payload                 |
+| `maxAttempts`          | 8                            | Attempts per fetch, counting the first                 |
+| `timeoutMs`            | 60 seconds                   | Timeout per attempt                                    |
+
+A missing project ID, a non-OK response or a payload without a `blogs` array fails the build with a clear message, rather than deploying an empty blog.
+
+**Admindoor, with your own data.** Pass `data` to skip fetching: a payload, or a function that returns one. The package only normalizes it. To change posts before the package sees them, fetch with the same once-per-build cache and edit the payload:
+
+```ts
+import {
+  createAdmindoorSource,
+  fetchAdmindoorBlogContent,
+} from "admindoor-blog/adapters/admindoor";
+
+content: createAdmindoorSource({
+  data: async () => {
+    const payload = await fetchAdmindoorBlogContent({ projectId });
+    return { ...payload, blogs: payload.blogs?.filter((post) => post.urlSlug !== "draft") };
+  },
+}),
+```
+
+**Any other source.** Return `BlogPost[]` yourself:
 
 ```ts
 content: {
@@ -90,9 +131,36 @@ content: {
 },
 ```
 
-### 2. Route files (three required)
+**Slugs.** Every source goes through the same slug check at build time:
 
-**Listing** — `src/app/blog/p/[page]/page.tsx`:
+- A post is **left out**, with a build warning, when its slug is empty, contains `/`, `\`, `?` or `#`, is taken by a blog route (`p` and `search` with the default routes), or repeats an earlier post's slug (the first one wins).
+- A slug that isn't lowercase letters, digits and hyphens is **kept** with a warning, and its URL is percent-encoded.
+
+### 2. Route files
+
+| Route                | File                                                           | Factory                        |
+| -------------------- | -------------------------------------------------------------- | ------------------------------ |
+| `/blog`              | `src/app/blog/page.tsx`                                        | `createBlogIndexPage`          |
+| `/blog/p/2`, `/p/3`… | `src/app/blog/p/[page]/page.tsx`                               | `createBlogListingPage`        |
+| `/blog/{slug}`       | `src/app/blog/[slug]/page.tsx`                                 | `createBlogPostPage`           |
+| OG / Twitter images  | `src/app/blog/[slug]/opengraph-image.tsx`, `twitter-image.tsx` | `createBlogPostOpengraphImage` |
+| `/blog/search?q=…`   | `src/app/blog/search/page.tsx` (search only)                   | `createBlogSearchPage`         |
+
+`/blog` is listing page 1. `/blog/p/1` permanently redirects to it, and pagination links page 1 to `/blog`.
+
+**Blog index** — `src/app/blog/page.tsx`:
+
+```tsx
+import { createBlogIndexPage } from "admindoor-blog/next";
+import { blogConfig } from "@/lib/blog-config";
+
+const indexPage = createBlogIndexPage(blogConfig);
+
+export const generateMetadata = indexPage.generateMetadata;
+export default indexPage.default;
+```
+
+**Listing pages 2 and up** — `src/app/blog/p/[page]/page.tsx`:
 
 ```tsx
 import { createBlogListingPage } from "admindoor-blog/next";
@@ -100,12 +168,13 @@ import { blogConfig } from "@/lib/blog-config";
 
 const listingPage = createBlogListingPage(blogConfig);
 
+export const dynamicParams = false;
 export const generateStaticParams = listingPage.generateStaticParams;
 export const generateMetadata = listingPage.generateMetadata;
 export default listingPage.default;
 ```
 
-**Post detail** — `src/app/blog/[slug]/page.tsx`:
+**Post** — `src/app/blog/[slug]/page.tsx`:
 
 ```tsx
 import { createBlogPostPage } from "admindoor-blog/next";
@@ -113,18 +182,20 @@ import { blogConfig } from "@/lib/blog-config";
 
 const postPage = createBlogPostPage(blogConfig, { homeHref: "/" });
 
+export const dynamicParams = false;
 export const generateStaticParams = postPage.generateStaticParams;
 export const generateMetadata = postPage.generateMetadata;
 export default postPage.default;
 ```
 
-**Post social embed image** — `src/app/blog/[slug]/opengraph-image.tsx` (and optional `twitter-image.tsx`):
+**Post social image** — `src/app/blog/[slug]/opengraph-image.tsx`, and the same file again as `twitter-image.tsx`:
 
 ```tsx
 import {
   BLOG_OG_IMAGE_CONTENT_TYPE,
   BLOG_OG_IMAGE_SIZE,
   createBlogPostOpengraphImage,
+  createBlogPostPage,
 } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 
@@ -132,15 +203,19 @@ export const alt = "Blog cover";
 export const size = BLOG_OG_IMAGE_SIZE;
 export const contentType = BLOG_OG_IMAGE_CONTENT_TYPE;
 
+// Image routes don't inherit params from page.tsx. Without these two lines the
+// image is rendered on every request instead of once at build time.
+export const dynamicParams = false;
+export const generateStaticParams = createBlogPostPage(blogConfig).generateStaticParams;
+
 export default createBlogPostOpengraphImage(blogConfig);
 ```
 
-```tsx
-// twitter-image.tsx — re-use the same cover
-export { alt, contentType, default, size } from "./opengraph-image";
-```
+**Search** (only with `search.enabled`) — `src/app/blog/search/page.tsx`; see [docs/search.md](./docs/search.md).
 
-This serves the post cover as a 1200×630 JPEG so WhatsApp and similar crawlers show the embed image (large CDN PNGs are often dropped). **Required for social embeds** — `generateMetadata` always points `og:image` / `twitter:image` at this route (including a branded fallback when the post has no cover). Article JSON-LD `image` uses the same fallback URL when a post has no featured cover. Install optional peer `sharp` for compression.
+**Why `dynamicParams` is in your file.** Next.js reads route segment config (`dynamicParams`, `dynamic`, `revalidate`) from the source file, and only accepts literal values, so a factory can't provide it. `dynamicParams = false` makes a page or slug that wasn't built at build time return 404 instead of rendering on demand. You don't need `dynamic` or `revalidate`.
+
+The OG image route serves the post cover as a 1200×630 JPEG, so WhatsApp and similar crawlers show it (large CDN PNGs are often dropped). Metadata always points `og:image` / `twitter:image` at this route, with a branded fallback when a post has no cover; Article JSON-LD `image` uses the same fallback. Install the optional peer `sharp` (0.35.5 or later) for compression.
 
 ### 3. Styles & site-level JSON-LD
 
@@ -177,19 +252,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-Post and listing pages already emit Article/BlogPosting, BreadcrumbList, FAQPage, and CollectionPage JSON-LD. Organization/`sameAs`/`description` come from `blogConfig.site`.
+Post and listing pages already emit Article/BlogPosting, BreadcrumbList, FAQPage, and CollectionPage JSON-LD. Organization/`sameAs`/`description` come from `blogConfig.site`. If your site builds its own Organization or WebSite JSON-LD, give them the `@id`s from `getOrganizationSchemaId(siteUrl)` and `getWebsiteSchemaId(siteUrl)` (`admindoor-blog/seo`) so blog pages point at the same nodes.
 
 FAQ answers are included in the static HTML (accordion content uses `forceMount`), so crawlers can read Q&A without client interaction. FAQPage JSON-LD is emitted when a post has FAQs.
 
 Key takeaways appear in Article JSON-LD as `hasPart` entries typed `CreativeWork` (with `text`). Do **not** use `ItemList` for `hasPart` — Schema.org rejects it (fixed in v0.5.1).
-
-#### v0.6.0 SEO checklist (host app)
-
-1. Fill `blogConfig.site` (`name`, `url`, `description`, `sameAs`, logo fields, `twitterHandle`).
-2. Inject Organization + WebSite JSON-LD in the root layout (snippet above).
-3. Add `opengraph-image.tsx` (and optional `twitter-image.tsx`) under each post route.
-4. Prefer HTTPS cover images; when missing, metadata + Article JSON-LD fall back to the OG route.
-5. Optionally add a sitemap (see [Sitemap](#6-sitemap)).
 
 `blog.css` ships:
 
@@ -215,7 +282,7 @@ See [Theming & UI customization](#theming--ui-customization) for branding.
 In `next.config.ts`:
 
 ```ts
-import { getBlogRedirects } from "admindoor-blog/next";
+import { getBlogRedirects } from "admindoor-blog/next/redirects";
 import { blogConfig } from "./src/lib/blog-config";
 
 export default {
@@ -228,35 +295,41 @@ export default {
 };
 ```
 
-This redirects `/blog` → `/blog/p/1` by default. Customize paths via `blogConfig.routes`.
+`getBlogRedirects` returns:
 
-`getBlogRedirects` is also available from `admindoor-blog/next/redirects` (same helper; use whichever import your bundler prefers).
+- `/blog/p/1` → `/blog` (308).
+- With search on: `/blog?q=…` → `/blog/search?q=…` (308), for links to the search URL used before 2.0. The query string is kept.
 
-**Build tip:** Static generation runs every listing/post page plus `opengraph-image` (and optional `twitter-image`) per slug. If the build errors with a message that static generation took longer than 60 seconds, set `staticPageGenerationTimeout` higher as above (e.g. `180` or `300`).
+It only reads `routes` and `search`, so you can pass those alone (`getBlogRedirects({ routes, search })`) if importing the whole config into `next.config.ts` is awkward.
+
+**Build tip:** Static generation runs every listing/post page plus `opengraph-image` (and `twitter-image`) per slug. If the build errors with a message that static generation took longer than 60 seconds, set `staticPageGenerationTimeout` higher as above (e.g. `180` or `300`).
 
 ### 5. Images
 
-Add remote image hosts used in post content and SEO to `next.config.ts`:
+Add the hosts your post covers, content images and author photos come from to `next.config.ts`. Admindoor serves them from these three:
 
 ```ts
 images: {
   remotePatterns: [
-    { protocol: "https", hostname: "cdn.yoursite.com" },
+    { protocol: "https", hostname: "admindoor.s3.ap-south-1.amazonaws.com" },
+    { protocol: "https", hostname: "g59oskx6bzx6w2dy.public.blob.vercel-storage.com" },
+    // Author photos from Google accounts
+    { protocol: "https", hostname: "lh3.googleusercontent.com" },
   ],
 },
 ```
 
 Only `https://` image URLs are kept during TipTap sanitization.
 
-### 6. Sitemap
-
-Optional App Router sitemap using package helpers:
+### 6. Sitemap & robots
 
 ```ts
 // src/app/sitemap.ts
 import { createBlogDataLayer } from "admindoor-blog";
 import { generateBlogSitemapEntries } from "admindoor-blog/seo";
 import { blogConfig } from "@/lib/blog-config";
+
+export const dynamic = "force-static"; // required with output: "export"
 
 export default async function sitemap() {
   const { getAllPosts } = createBlogDataLayer(blogConfig);
@@ -268,25 +341,106 @@ export default async function sitemap() {
 }
 ```
 
+```ts
+// src/app/robots.ts
+import type { MetadataRoute } from "next";
+
+export const dynamic = "force-static"; // required with output: "export"
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: "*", allow: "/" },
+    sitemap: "https://www.yoursite.com/sitemap.xml",
+  };
+}
+```
+
+### 7. Security headers
+
+The package doesn't set response headers; your site does. A baseline for `next.config.ts`:
+
+```ts
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  {
+    key: "Content-Security-Policy",
+    value:
+      "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
+export default {
+  poweredByHeader: false, // drops X-Powered-By: Next.js
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
+```
+
+This doesn't restrict scripts. A `script-src` policy depends on what else your site loads (analytics, tag managers) and needs nonces for Next.js's inline scripts, so write one for your site. With `output: "export"`, set these headers on your host instead (for example `vercel.json`).
+
+### 8. Static export and Cache Components
+
+**`output: "export"`.** The blog works as a fully static site. Differences:
+
+- Next.js doesn't run `redirects()` or `headers()`. Put the redirects in your host config. For Vercel (`vercel.json`), with search on:
+
+  ```json
+  {
+    "redirects": [
+      { "source": "/blog/p/1", "destination": "/blog", "permanent": true },
+      {
+        "source": "/blog",
+        "has": [{ "type": "query", "key": "q" }],
+        "destination": "/blog/search",
+        "permanent": true
+      }
+    ]
+  }
+  ```
+
+  Without the first rule, `/blog/p/1` still redirects in the browser, and its canonical URL is `/blog`.
+
+- `sitemap.ts` and `robots.ts` need `export const dynamic = "force-static"`.
+- Set `images: { unoptimized: true }`, as with any exported Next.js site.
+
+**`cacheComponents: true`.** Not supported out of the box yet. Sites using it today wrap `getPosts` in a `'use cache'` function, return a placeholder param when there are no posts (Cache Components rejects an empty `generateStaticParams`), and don't cache `generateMetadata`. Proper support is planned.
+
+## Upgrading to 2.0
+
+2.0 moves the blog index to `/blog`, makes the Admindoor adapter something you import, and removes the need for `dynamic`/`revalidate` in route files. Steps:
+
+1. **Config.** Replace `content: { type: "admindoor", apiUrl }` with `content: createAdmindoorSource({ projectId })` (or `{ apiUrl }`) from `admindoor-blog/adapters/admindoor`. If you fetched posts yourself to get once-per-build caching, you can delete that code; to keep your own fetching or edits, pass the result as `createAdmindoorSource({ data })`.
+2. **Routes.**
+   - `src/app/blog/page.tsx` was the search page; it's now the blog index (`createBlogIndexPage`).
+   - Move the search page to `src/app/blog/search/page.tsx`.
+   - Keep `src/app/blog/p/[page]/page.tsx`; page 1 now redirects to `/blog`.
+3. **Route segment config.** Remove `dynamic = "force-static"` and `revalidate = false` from blog routes, and the `.next/cache` clean-up from your build script, if you added them for the package. Add `export const dynamicParams = false` to the listing, post and image routes, and `generateStaticParams` to the image routes (see [Route files](#2-route-files)).
+4. **Redirects.** Keep `getBlogRedirects` in `next.config.ts`; it now returns the `/blog/p/1` → `/blog` and old-search-URL rules. With `output: "export"`, update `vercel.json` (see above).
+5. **Your own links.** Links to `/blog/p/1` should point at `/blog`, and links to `/blog?q=` at `/blog/search?q=`. `getListingPageUrl(config, 1)` and `getBlogSearchUrl` already return the new URLs.
+6. **Components, if you render them directly.** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`. `BlogPagination` takes `firstPageHref` for page 1.
+
+See [CHANGELOG.md](./CHANGELOG.md) for everything else in 2.0.
+
 ## Package exports
 
-| Import                              | Contents                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `admindoor-blog`                    | Types, `createBlogConfig`, `createBlogDataLayer`, pagination helpers           |
-| `admindoor-blog/next`               | `createBlogConfig`, route factories, redirects, path helpers, OG image factory |
-| `admindoor-blog/next/redirects`     | `getBlogRedirects` only                                                        |
-| `admindoor-blog/components`         | All React UI (optional — factories include pages)                              |
-| `admindoor-blog/seo`                | Metadata, JSON-LD, `generateBlogSitemapEntries`                                |
-| `admindoor-blog/adapters/admindoor` | Types, `createAdmindoorSource`, `normalizeAdmindoorPost`, `sortPostsByDate`    |
-| `admindoor-blog/styles/blog.css`    | Chrome tokens, page width, TipTap `.blog-content`                              |
+| Import                              | Contents                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `admindoor-blog`                    | Types, `createBlogConfig`, `createBlogDataLayer`, pagination and slug helpers                                                      |
+| `admindoor-blog/next`               | `createBlogConfig`, route factories (`createBlogIndexPage`, `createBlogListingPage`, …), redirects, path helpers, OG image factory |
+| `admindoor-blog/next/redirects`     | `getBlogRedirects` only                                                                                                            |
+| `admindoor-blog/components`         | All React UI (optional — factories include pages)                                                                                  |
+| `admindoor-blog/seo`                | Metadata, JSON-LD, `generateBlogSitemapEntries`                                                                                    |
+| `admindoor-blog/adapters/admindoor` | `createAdmindoorSource`, `fetchAdmindoorBlogContent`, `normalizeAdmindoorResponse`, `normalizeAdmindoorPost`, types (server only)  |
+| `admindoor-blog/styles/blog.css`    | Chrome tokens, page width, TipTap `.blog-content`                                                                                  |
 
 ## Environment variables
 
-| Variable       | Required      | Description                                 |
-| -------------- | ------------- | ------------------------------------------- |
-| `BLOG_API_URL` | For Admindoor | HTTPS URL returning `{ blogs: [...] }` JSON |
-
-Build fails loudly if the API returns a non-OK response. An empty `apiUrl` yields an empty blog.
+The package reads none. Pass values in through the config; for Admindoor, the convention is `NEXT_PUBLIC_ADMINDOOR_PROJECT_ID` with `createAdmindoorSource({ projectId: process.env.NEXT_PUBLIC_ADMINDOOR_PROJECT_ID })`. The project ID isn't a secret.
 
 ## Customization
 
@@ -297,7 +451,7 @@ Content and routing (not visual theme — see [Theming](#theming--ui-customizati
 - **Post CTA** — `blogConfig.postPage.afterContent` (React node rendered after related posts)
 - **Share button** — `blogConfig.postPage.share` (`enabled`, `platforms`, `getUrl`). The shared URL defaults to `site.url` + post path; `getUrl: (post, defaultUrl) => string` overrides it (e.g. `` `${defaultUrl}?utm_source=share` ``). An empty result falls back to the default.
 - **Share link UTM tags** — off by default. Set `postPage.share.utm: { enabled: true }` and every share link gets `utm_source` (the platform; `copy_link` / `native_share` for the copy field and native sheet), `utm_medium` (`social`, `email` for email), `utm_campaign` (`blog_share`) and `utm_content` (post slug). Tune with `medium`, `campaign`, `term`, `content` (string or `(post) => string`), `sources` and `mediums` (per-channel overrides). Existing `utm_*` params on the URL are never overwritten.
-- **Routes** — `blogConfig.routes.basePath` (default `/blog`), `listingPath` (default `/blog/p`)
+- **Routes** — `blogConfig.routes`: `basePath` (default `/blog`; the blog index and post prefix), `listingPath` (default `/blog/p`; pages 2 and up) and `searchPath` (default `{basePath}/search`)
 - **Locale** — `blogConfig.locale`, a BCP 47 tag such as `en-US` (default `en-IN`). It sets the format of post dates, the Article JSON-LD `inLanguage`, and `og:locale` (written as `en_US`, as Open Graph requires). Set it to your site's language and region. The package doesn't read it from Admindoor, whose blog API sends no locale.
 
 Do **not** put colors or class maps in `createBlogConfig`. Use CSS tokens and/or the `ui` prop below.
@@ -553,12 +707,12 @@ Also: `data-blog-root` on listing/post `<main>`.
 
 #### Do
 
-- Install `admindoor-blog@1.0.0` on Next.js ≥ 16 / Node ≥ 20
+- Install the latest `admindoor-blog` on Next.js ≥ 16 / Node ≥ 20
 - Set `--blog-*` tokens on `.blog-root`
-- Pass `ui` to `createBlogListingPage` / `createBlogPostPage` (or page components)
+- Pass `ui` to `createBlogIndexPage` / `createBlogListingPage` / `createBlogPostPage` (or page components)
 - Import UI from `admindoor-blog/components`
 - Scope host CSS to `[data-blog-root]`
-- Follow the [v0.6.0 SEO checklist](#v060-seo-checklist-host-app)
+- Follow every step of the [Quick start](#quick-start-30-minutes), including sitemap, robots and security headers
 
 #### Don’t
 
@@ -579,13 +733,15 @@ pnpm build
 pnpm --filter minimal-next-app dev
 ```
 
-Open [http://localhost:3000/blog/p/1](http://localhost:3000/blog/p/1).
+Open [http://localhost:3000/blog](http://localhost:3000/blog).
 
-The example uses bundled JSON by default so `next build` works without a running API. To test the Admindoor adapter in dev:
+It shows every route file from the quick start, plus `robots.ts`, a sitemap, the security headers above and `getBlogRedirects`. By default it passes bundled JSON to `createAdmindoorSource({ data })`, so `next build` works without network access. To build against a real Admindoor project, set `NEXT_PUBLIC_ADMINDOOR_PROJECT_ID`:
 
 ```bash
-BLOG_API_URL=http://localhost:3000/api/blogs pnpm --filter minimal-next-app dev
+NEXT_PUBLIC_ADMINDOOR_PROJECT_ID=your_project_id pnpm --filter minimal-next-app build
 ```
+
+The build log shows one `[admindoor-blog] Fetched …` line, however many workers render pages.
 
 ## Development
 

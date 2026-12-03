@@ -62,16 +62,16 @@ Infer, and only ask about what is still unknown:
 
 ### Questions to ask (only the unanswered ones, one batch)
 
-1. **Content source:** Admindoor API URL (`BLOG_API_URL` — where does it live?) or a custom `getPosts()`?
+1. **Content source:** Admindoor project ID (usually `NEXT_PUBLIC_ADMINDOOR_PROJECT_ID` — where does it live?), a full Admindoor API URL, the host's own Admindoor fetching (pass it as `data`), or a custom `getPosts()`?
 2. **Identity:** site `name`, canonical `url`, `description`; logo URL (default `{url}/logo.png`); optional `legalName`, `sameAs[]`, `twitterHandle`, `titleTemplate` (set it to match the host's root title template, e.g. `"%s | Site"`; blog titles are absolute, so the root template is never applied to them).
-3. **Image hosts** for `images.remotePatterns` (CMS/CDN hostnames).
-4. **Routes:** keep `/blog`, `/blog/p/[page]`, `/blog/[slug]` or custom `routes.basePath`/`listingPath`?
+3. **Image hosts** for `images.remotePatterns` beyond Admindoor's (`admindoor.s3.ap-south-1.amazonaws.com`, `g59oskx6bzx6w2dy.public.blob.vercel-storage.com`, `lh3.googleusercontent.com`).
+4. **Routes:** keep `/blog` (index), `/blog/p/[page]`, `/blog/[slug]`, `/blog/search`, or custom `routes.basePath`/`listingPath`/`searchPath`? Does the host use `output: "export"` (redirects then go in `vercel.json`)?
 5. **Listing copy:** eyebrow/title/subtitle, posts per page, locale (default `en-IN`).
 6. **Optional features:** listing search? post CTA (`afterContent`)? share button (default on) — which platforms, or disabled? UTM tags on share links (`postPage.share.utm.enabled`, default off)?
 7. **Branding level** (lightest that fits): **A** tokens only · **B** tokens + `cardFooter`/`ctaLabel` · **C** full `classNames` · **D** custom `renderCard`. Brand colors or existing CSS variables to reuse?
 8. **Anything that must not change** (existing routes, layout chrome, fonts)?
 
-If the user says "just make it work", default to: Admindoor + default routes + level A tokens from the host's existing accent + full SEO checklist + OG routes + share button on + no search.
+If the user says "just make it work", default to: Admindoor by project ID + default routes + level A tokens from the host's existing accent + OG routes + sitemap/robots + security headers + share button on + no search.
 
 ## Fresh install
 
@@ -81,7 +81,10 @@ If the user says "just make it work", default to: Admindoor + default routes + l
 **`src/lib/blog-config.ts`**
 
 ```ts
-import { createBlogConfig } from "admindoor-blog/next";
+// next.config imports this file: import createBlogConfig from the package root,
+// not "admindoor-blog/next" (which needs the Next.js runtime).
+import { createBlogConfig } from "admindoor-blog";
+import { createAdmindoorSource } from "admindoor-blog/adapters/admindoor";
 
 export const blogConfig = createBlogConfig({
   site: {
@@ -90,30 +93,44 @@ export const blogConfig = createBlogConfig({
     description: "…",
     // logoUrl, legalName, sameAs, logoWidth, logoHeight, twitterHandle, titleTemplate: "%s | Your Site"
   },
-  content: { type: "admindoor", apiUrl: process.env.BLOG_API_URL ?? "" },
+  content: createAdmindoorSource({
+    projectId: process.env.NEXT_PUBLIC_ADMINDOOR_PROJECT_ID,
+  }),
+  // full URL: createAdmindoorSource({ apiUrl }) · own data: createAdmindoorSource({ data: payload or () => payload })
   // custom source: content: { async getPosts() { return [/* BlogPost[] */]; } },
   listing: { eyebrow: "Blog", title: "…", subtitle: "…", postsPerPage: 12 },
   locale: "en-IN",
   // search: { enabled: true },
-  // routes: { basePath: "/blog", listingPath: "/blog/p" },
+  // routes: { basePath: "/blog", listingPath: "/blog/p", searchPath: "/blog/search" },
   postPage: {
     notFoundTitle: "Article not found",
     // afterContent: <YourCta />,
     // share: { enabled: true, platforms: ["whatsapp","x","linkedin","email"], getUrl: (post, defaultUrl) => defaultUrl },
+    // contentLinks — none: links in post content render exactly as Admindoor sends them.
   },
 });
 ```
 
-Empty `apiUrl` → empty blog; a non-OK API response fails the build loudly (intended).
+The Admindoor adapter fetches **once per build** across all static-generation workers, retries 429/5xx, never makes pages dynamic, and fails the build on a missing project ID or a bad response (intended). Do **not** add `dynamic = "force-static"`, `revalidate`, a custom fetch-once cache or `.next/cache` clean-up in the build script for it. Posts with an unroutable, reserved (`p`, `search`) or duplicate slug are left out with a build warning.
 
-**Routes** (each exports `generateStaticParams` where present, `generateMetadata`, and `default` from the factory):
+**Routes.** `/blog` is listing page 1; `/blog/p/1` redirects to it. `dynamicParams` must be written as a literal in each file (Next.js rejects re-exported segment config):
 
 ```tsx
-// src/app/blog/p/[page]/page.tsx
-import { createBlogListingPage } from "admindoor-blog/next";
+// src/app/blog/page.tsx — blog index (listing page 1)
+import { createBlogIndexPage } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 // import { listingUi } from "@/lib/blog-ui";
+const indexPage = createBlogIndexPage(blogConfig /*, { ui: listingUi } */);
+export const generateMetadata = indexPage.generateMetadata;
+export default indexPage.default;
+```
+
+```tsx
+// src/app/blog/p/[page]/page.tsx — pages 2+ (page 1 redirects to /blog)
+import { createBlogListingPage } from "admindoor-blog/next";
+import { blogConfig } from "@/lib/blog-config";
 const listingPage = createBlogListingPage(blogConfig /*, { ui: listingUi } */);
+export const dynamicParams = false;
 export const generateStaticParams = listingPage.generateStaticParams;
 export const generateMetadata = listingPage.generateMetadata;
 export default listingPage.default;
@@ -125,29 +142,31 @@ import { createBlogPostPage } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 // import { postUi } from "@/lib/blog-ui";
 const postPage = createBlogPostPage(blogConfig, { homeHref: "/" /*, ui: postUi */ });
+export const dynamicParams = false;
 export const generateStaticParams = postPage.generateStaticParams;
 export const generateMetadata = postPage.generateMetadata;
 export default postPage.default;
 ```
 
 ```tsx
-// src/app/blog/[slug]/opengraph-image.tsx  (required for WhatsApp/social embeds)
+// src/app/blog/[slug]/opengraph-image.tsx (required for WhatsApp/social embeds)
+// and the same content again in twitter-image.tsx — not a re-export, because
+// dynamicParams must be a literal in each file.
 import {
   BLOG_OG_IMAGE_CONTENT_TYPE,
   BLOG_OG_IMAGE_SIZE,
   createBlogPostOpengraphImage,
+  createBlogPostPage,
 } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 
 export const alt = "Blog cover";
 export const size = BLOG_OG_IMAGE_SIZE;
 export const contentType = BLOG_OG_IMAGE_CONTENT_TYPE;
+// Without these, the image renders on every request instead of at build time.
+export const dynamicParams = false;
+export const generateStaticParams = createBlogPostPage(blogConfig).generateStaticParams;
 export default createBlogPostOpengraphImage(blogConfig);
-```
-
-```tsx
-// src/app/blog/[slug]/twitter-image.tsx
-export { alt, contentType, default, size } from "./opengraph-image";
 ```
 
 **Root layout** — import styles and inject site-level JSON-LD (post/listing pages already emit Article, BreadcrumbList, FAQPage, CollectionPage):
@@ -181,17 +200,31 @@ import { getBlogRedirects } from "admindoor-blog/next/redirects";
 import { blogConfig } from "./src/lib/blog-config";
 
 export default {
+  poweredByHeader: false,
   staticPageGenerationTimeout: 180, // raise (300) for large blogs; OG + sharp per post is slow
-  images: { remotePatterns: [{ protocol: "https", hostname: "cdn.example.com" }] },
-  async redirects() {
-    return getBlogRedirects(blogConfig); // /blog -> /blog/p/1
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "admindoor.s3.ap-south-1.amazonaws.com" },
+      {
+        protocol: "https",
+        hostname: "g59oskx6bzx6w2dy.public.blob.vercel-storage.com",
+      },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
   },
+  async redirects() {
+    return getBlogRedirects(blogConfig); // /blog/p/1 -> /blog; with search, /blog?q= -> /blog/search?q=
+  },
+  // async headers() — add the security headers from the README (nosniff, Referrer-Policy,
+  // frame-ancestors, HSTS, …) unless the host already sets them.
 };
 ```
 
 Merge into the existing config; do not overwrite it. Only `https://` images survive TipTap sanitization.
 
-**Optional search:** `search: { enabled: true }` in config **plus** `src/app/blog/page.tsx`:
+**`output: "export"` hosts:** `redirects()` and `headers()` don't run. Put the same redirects (and headers) in the host config, e.g. `vercel.json`; the README has the exact JSON. `sitemap.ts`/`robots.ts` need `export const dynamic = "force-static"`.
+
+**Optional search:** `search: { enabled: true }` in config **plus** `src/app/blog/search/page.tsx`:
 
 ```tsx
 import { createBlogSearchPage } from "admindoor-blog/next";
@@ -201,7 +234,7 @@ export const generateMetadata = searchPage.generateMetadata;
 export default searchPage.default;
 ```
 
-Keep `getBlogRedirects`; bare `/blog` redirects, `/blog?q=…` is a static client search shell, results are `noindex, follow`.
+`/blog/search?q=…` is a static client search shell; results are `noindex, follow`.
 
 **Optional sitemap** (`src/app/sitemap.ts`; merge into an existing one):
 
@@ -220,7 +253,9 @@ export default async function sitemap() {
 }
 ```
 
-**Env:** add `BLOG_API_URL` to `.env.example` with a placeholder value, never the real URL if it carries a key.
+**Optional robots** (`src/app/robots.ts`; skip if the host has one or a `public/robots.txt`): allow `/`, point `sitemap` at `{site.url}/sitemap.xml`.
+
+**Env:** add `NEXT_PUBLIC_ADMINDOOR_PROJECT_ID` to `.env.example` with a placeholder. The project ID isn't a secret; a full API URL that carries a key is, and stays out of source.
 
 ## Upgrade
 
@@ -230,6 +265,15 @@ export default async function sitemap() {
 2. Replace every `@radianz-group/next-blog` import, `transpilePackages` entry, CSS `@import` and Tailwind `@source` path with `admindoor-blog`.
 3. Delete the `@radianz-group:registry=…` line from the project `.npmrc` (delete the file if nothing else is left), and remove the `NPM_RC` env var from Vercel if it was only there for this package.
 4. If the host was on a version before 0.8.0: remove `analytics.gtagId` from the config and the `trackGtag` / `itemId` props from any custom `BlogPostShare` usage. To keep UTM-tagged share links, set `postPage.share.utm.enabled: true`.
+
+**From 1.x to 2.0:**
+
+1. Config: replace `content: { type: "admindoor", apiUrl }` with `createAdmindoorSource({ projectId })` (or `{ apiUrl }`) from `admindoor-blog/adapters/admindoor`, and import `createBlogConfig` from `admindoor-blog`. If the host built its own fetch-once/build cache for blog posts, delete it; if it edits posts before the package sees them (e.g. a content repair step), keep that and pass the result as `createAdmindoorSource({ data: async () => edit(await fetchAdmindoorBlogContent({ projectId })) })`.
+2. Routes: the old `app/blog/page.tsx` (search) becomes the blog index with `createBlogIndexPage`; move search to `app/blog/search/page.tsx`. Keep `app/blog/p/[page]`.
+3. Segment config: remove `dynamic = "force-static"` / `revalidate` from blog routes and the `.next/cache` clean-up from the `build` script if they were only for the package. Add `export const dynamicParams = false` to listing, post and image routes, and `generateStaticParams` to both image routes; `twitter-image.tsx` becomes a full file, not a re-export.
+4. Redirects: keep `getBlogRedirects`; for `output: "export"` hosts, replace the old `/blog` → `/blog/p/1` rule in `vercel.json` with the new rules from the README.
+5. Host links to `/blog/p/1` → `/blog`, and `/blog?q=` → `/blog/search?q=`. Custom breadcrumbs built with `getListingPageUrl(config, 1)` update themselves.
+6. Direct component use: `BlogSearchInput`/`BlogSearchExperience` take `searchPath` instead of `basePath`; `BlogPagination` takes `firstPageHref`.
 
 Then, for any upgrade:
 
@@ -241,13 +285,16 @@ Then, for any upgrade:
 ## Feature checklist (use for Upgrade and Current)
 
 - [ ] Uses `admindoor-blog` (no `@radianz-group/next-blog` imports or `.npmrc` registry lines left).
-- [ ] Package pinned to an exact version; peers satisfied (Next ≥ 16, Tailwind v4, `lucide-react`; `sharp` recommended).
-- [ ] `blogConfig` via `createBlogConfig` (import from `admindoor-blog/next`); full `site` fields filled.
-- [ ] Listing, post, and `opengraph-image` routes use the factories (+ `twitter-image` re-export).
+- [ ] Package pinned to an exact version; peers satisfied (Next ≥ 16, Tailwind v4, `lucide-react`; `sharp` ≥ 0.35.5 recommended).
+- [ ] `blogConfig` via `createBlogConfig` (imported from `admindoor-blog`); full `site` fields filled; `content` is `createAdmindoorSource(...)` or a custom source (no `{ type: "admindoor" }`).
+- [ ] No host-side fetch-once cache, `dynamic = "force-static"`/`revalidate` on blog routes, or `.next/cache` clean-up left over for the package.
+- [ ] Routes: `app/blog/page.tsx` (`createBlogIndexPage`), `app/blog/p/[page]`, `app/blog/[slug]`, `opengraph-image` and `twitter-image`, all using the factories.
+- [ ] `export const dynamicParams = false` in the listing, post and both image routes; both image routes export `generateStaticParams`.
 - [ ] Root layout imports `blog.css` and injects Organization + WebSite JSON-LD.
 - [ ] Tailwind v4 `@source` points at the package `dist`.
-- [ ] `next.config`: `getBlogRedirects`, `staticPageGenerationTimeout`, `images.remotePatterns`.
-- [ ] Search (if wanted): `search.enabled` **and** `app/blog/page.tsx` with `createBlogSearchPage`.
+- [ ] `next.config`: `getBlogRedirects` (or the same rules in `vercel.json` for static export), `staticPageGenerationTimeout`, `images.remotePatterns` with Admindoor's hosts, `poweredByHeader: false`, security headers.
+- [ ] Search (if wanted): `search.enabled` **and** `app/blog/search/page.tsx` with `createBlogSearchPage`.
+- [ ] Sitemap includes the blog; `robots` points at it.
 - [ ] **Share button** on the post page: on by default, configured only through `postPage.share` (see _Share button_ below).
 - [ ] Branding via `--blog-*` tokens scoped to `.blog-root`; no colors in `createBlogConfig`.
 
@@ -296,18 +343,19 @@ Chrome is driven by `--blog-*` variables on `:root`/`.blog-root` (accent, surfac
 
 ## Do / don't
 
-**Do:** use factories; keep config free of styling; scope CSS; keep OG routes; fill `site` fully; preserve existing host values on upgrade.
+**Do:** use factories; keep config free of styling; scope CSS; keep OG routes static; fill `site` fully; preserve existing host values on upgrade.
 **Don't:** fork package components; put colors in `createBlogConfig`; expect tokens to restyle TipTap; use a Tailwind v3 setup; reformat unrelated files.
 
 ## Verify checklist (run what you can, report the rest)
 
 1. `pnpm install` succeeds with the pinned version.
 2. Typecheck and `pnpm build` pass (watch static-generation timeouts; raise `staticPageGenerationTimeout` if needed).
-3. Dev server: `/blog` → `/blog/p/1`; a post page renders; the **Share** button opens the dialog and links point at `site.url`-based URLs; `/blog/{slug}/opengraph-image` returns an image.
-4. If search enabled: `/blog?q=…` returns results.
-5. Check the post page at ~320px, ~480px and desktop widths (byline/share row stays on one line).
-6. View source: Organization + WebSite JSON-LD in the layout, Article JSON-LD on a post.
-7. List env vars to set (`BLOG_API_URL`) and anything you could not verify.
+3. Build output: blog routes and `/blog/[slug]/opengraph-image` are static (`○`/`●`, not `ƒ`), and the log shows a single `[admindoor-blog] Fetched …` line.
+4. Server: `/blog` renders page 1; `/blog/p/1` → `/blog`; `/blog/p/01` and an unknown slug return 404; a post page renders; the **Share** button opens the dialog and links point at `site.url`-based URLs; `/blog/{slug}/opengraph-image` returns an image.
+5. If search enabled: `/blog/search?q=…` returns results, and `/blog?q=…` redirects there.
+6. Check the post page at ~320px, ~480px and desktop widths (byline/share row stays on one line).
+7. View source: Organization + WebSite JSON-LD in the layout, Article JSON-LD on a post.
+8. List env vars to set (`NEXT_PUBLIC_ADMINDOOR_PROJECT_ID`) and anything you could not verify.
 
 ## Final report format
 

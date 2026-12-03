@@ -4,16 +4,39 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
+These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./README.md#upgrading-to-20) section lists the migration steps.
+
+### Breaking
+
+- **The blog index moved to `/blog`.** `/blog` is now listing page 1 (`createBlogIndexPage`, in `app/blog/page.tsx`), and `/blog/p/1` permanently redirects to it. Canonical URLs, breadcrumbs, the `Blog` JSON-LD, pagination and the sitemap all use `/blog`. Before this, the blog's main URL was `/blog/p/1`, and `/blog` itself relied on a redirect that `output: "export"` sites can't run. Pages 2 and up stay at `/blog/p/{page}`.
+- **Search moved to `/blog/search`.** `createBlogSearchPage` now belongs in `app/blog/search/page.tsx`. Set `routes.searchPath` to move it. With search on, `getBlogRedirects` sends old `/blog?q=…` links to `/blog/search?q=…`.
+- **`getBlogRedirects` returns new rules:** `/blog/p/1` → `/blog`, and with search on, `/blog?q=…` → `/blog/search?q=…`. The old `/blog` → `/blog/p/1` rule is gone. Sites using `output: "export"` must update the copy in their host config (for example `vercel.json`).
+- **The `content: { type: "admindoor", apiUrl }` shorthand was removed.** Use `content: createAdmindoorSource({ projectId })` (or `{ apiUrl }`) from `admindoor-blog/adapters/admindoor`. The core package no longer depends on the Admindoor adapter, so the root `admindoor-blog` entry stays safe to import from client components. Passing the old shorthand fails with a message that says what to use instead.
+- **The Admindoor source fails instead of returning an empty blog.** A missing project ID or URL, or a payload without a `blogs` array, now fails the build. Before this, an empty `apiUrl` or a malformed response silently produced an empty blog.
+- **Listing page params must be canonical.** `/blog/p/02`, `/blog/p/2.0` and `/blog/p/+2` now return 404 instead of duplicating `/blog/p/2`. `parsePageNumber` accepts only `^[1-9]\d*$`.
+- **Posts with unusable slugs are left out**, with a build warning: an empty slug, one containing `/`, `\`, `?` or `#`, one taken by a blog route (`p`, `search`), or a duplicate of an earlier post's slug (the first one wins). Other slugs that aren't lowercase-and-hyphens are kept with a warning, and post URLs now percent-encode slugs.
+- **Component props:** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`.
+
 ### Fixed
 
 - Links in post content now keep exactly the `target` and `rel` the CMS sent. Before this, every link was given `target="_blank" rel="noopener noreferrer nofollow"`, whatever Admindoor sent. That made links to your own pages `nofollow`, so they counted for nothing in search.
 - TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
 - Blog page titles no longer show the site name twice when the site's root layout sets a title template (for example `%s | Site`). Every blog `<title>` is now returned as `{ absolute }`, so the root template isn't applied on top. Sites without a root template get the same titles as before.
+- A failed content load is no longer cached by the data layer. The next call tries again instead of failing until the server restarts.
 - `og:locale` is now in the Open Graph `language_TERRITORY` form (`en_IN`) instead of the BCP 47 form (`en-IN`). JSON-LD `inLanguage` is unchanged.
 
 ### Added
 
+- **The Admindoor adapter fetches once per build.** `createAdmindoorSource({ projectId })` makes one request per `next build`, however many static-generation workers render pages, through a lock file in `.next/cache/admindoor-blog`. Each build fetches fresh, even when the host restores `.next/cache`. It retries `429`, `5xx` and network errors with backoff (honouring `Retry-After`), never caches a failure, and reuses the payload for 5 minutes in `next dev`. Sites no longer need their own fetch-once cache or a `build` script that clears `.next/cache`.
+- **No `dynamic` or `revalidate` needed in route files.** The adapter fetches with Node's `https` module rather than Next.js's patched `fetch`, so fetching posts no longer makes pages dynamic or writes to Next.js's data cache. Route files only need a literal `export const dynamicParams = false`; Next.js doesn't accept segment config from a factory.
+- **Bring your own data:** `createAdmindoorSource({ data })` takes a payload, or a function returning one, and only normalizes it. `fetchAdmindoorBlogContent` returns the raw payload with the same once-per-build cache, for sites that change posts before the package sees them. Also exported: `normalizeAdmindoorResponse`, `fetchAdmindoorJsonOnce`, `getAdmindoorBlogApiUrl` and `ADMINDOOR_ORIGIN`.
+- `createBlogIndexPage` route factory for the blog index.
+- `routes.searchPath` (default `{basePath}/search`), `getBlogSearchPath`, and `getReservedPostSlugs`.
+- `getBlogRedirects` and the path helpers accept just the `routes` (and `search`) settings, so `next.config` doesn't have to import the whole blog config.
+- `BlogPagination` takes `firstPageHref`, the URL of page 1.
+- Slug validation helpers: `validatePostSlugs`, `formatSlugIssue`, `CLEAN_SLUG_PATTERN`.
+- The README covers static export, Cache Components, security headers, robots, and the image hosts Admindoor serves from. The example app now has all route files, static OG images, `robots.ts`, security headers and `poweredByHeader: false`.
 - `site.titleTemplate` sets the `<title>` format for blog pages. `%s` is the page title, and the default is `"%s - {site.name}"`. Use it to match the separator the rest of your site uses, for example `"%s | Your Site"`.
 
 ### Security
