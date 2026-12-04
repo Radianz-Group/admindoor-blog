@@ -47,7 +47,13 @@ export function getBlogPostFeaturedImage(post: BlogPost): string | undefined {
   return undefined;
 }
 
+/**
+ * Joins a path onto `site.url` (keeping any path `site.url` has). A value that
+ * is already an absolute http(s) URL, such as a `homeHref` on another domain,
+ * is returned unchanged.
+ */
 export function toAbsoluteSiteUrl(siteUrl: string, path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
   const base = siteUrl.replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${base}${normalizedPath}`;

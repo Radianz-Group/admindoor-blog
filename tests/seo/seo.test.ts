@@ -9,6 +9,7 @@ import { buildBlogPostMetadata } from "../../src/seo/metadata";
 import {
   formatPageTitle,
   serializeJsonLd,
+  toAbsoluteSiteUrl,
   toOpenGraphLocale,
 } from "../../src/seo/helpers";
 import { buildSearchMetadata } from "../../src/seo/search-metadata";
@@ -292,6 +293,41 @@ describe("buildBlogPostStructuredData", () => {
         },
       ]
     `);
+  });
+
+  it("uses an absolute homeHref as-is in the breadcrumb", () => {
+    const breadcrumbItems = (homeHref: string) => {
+      const schemas = buildBlogPostStructuredData(testConfig, testPost, { homeHref });
+      const breadcrumb = schemas.find((schema) => schema["@type"] === "BreadcrumbList");
+      return (breadcrumb?.itemListElement as { item: string }[]).map(
+        (entry) => entry.item,
+      );
+    };
+
+    expect(breadcrumbItems("https://corporate.example.org/")[0]).toBe(
+      "https://corporate.example.org/",
+    );
+    expect(breadcrumbItems("/home")[0]).toBe("https://www.example.com/home");
+  });
+});
+
+describe("toAbsoluteSiteUrl", () => {
+  it("joins relative paths onto site.url, keeping its path", () => {
+    expect(toAbsoluteSiteUrl("https://www.example.com/", "blog")).toBe(
+      "https://www.example.com/blog",
+    );
+    expect(toAbsoluteSiteUrl("https://www.example.com/sub", "/blog")).toBe(
+      "https://www.example.com/sub/blog",
+    );
+  });
+
+  it("returns absolute http(s) URLs unchanged", () => {
+    expect(
+      toAbsoluteSiteUrl("https://www.example.com", "https://other.example/x"),
+    ).toBe("https://other.example/x");
+    expect(toAbsoluteSiteUrl("https://www.example.com", "HTTP://other.example")).toBe(
+      "HTTP://other.example",
+    );
   });
 });
 
