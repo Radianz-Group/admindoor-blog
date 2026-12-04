@@ -32,14 +32,18 @@ const DEFAULT_MAX_ATTEMPTS = 8;
 const DEFAULT_TIMEOUT_MS = 60_000;
 /** Cache age limit when the run can't be identified (see getRunScope). */
 const UNSCOPED_MAX_AGE_MS = 30 * 60_000;
-/** How long a worker waits for another worker's fetch, which may be backing off on 429s. */
-const LOCK_WAIT_MS = 15 * 60_000;
-const LOCK_POLL_MS = 200;
 /**
- * A dead-lock check holds its `.break` marker for a few file operations. One
- * older than this was left by a process that crashed during the check.
+ * How long a worker waits for the fetch lock while another worker fetches,
+ * which may be backing off on 429s.
  */
-const BREAK_STALE_MS = 10_000;
+const FETCH_LOCK_WAIT_MS = 15 * 60_000;
+/** How often a waiting worker checks for the payload or a free fetch lock. */
+const FETCH_LOCK_POLL_MS = 200;
+/**
+ * The recovery lock is held for a few file operations. One older than this
+ * was left by a process that crashed while holding it.
+ */
+const RECOVERY_LOCK_STALE_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
 
 /** Validated payload text per URL, for the life of the process. */
@@ -160,7 +164,22 @@ async function readCached(
   }
 }
 
-async function tryLock(lockPath: string): Promise<boolean> {
+/*
+ * Cross-process locks. Build workers are separate processes, so the locks are
+ * files: a worker holds a lock while its file exists, and the file holds the
+ * owner's pid.
+ *
+ * - Fetch lock (`{hash}.{scope}.fetch.lock`): a mutex. The worker that holds
+ *   it fetches the payload; the others wait for the payload file.
+ * - Recovery lock (`{hash}.{scope}.fetch.recovery.lock`): a mutex for clearing
+ *   a fetch lock whose owner crashed, so only one worker does that at a time.
+ */
+
+/**
+ * Takes a lock if it's free. Creating the file with `wx` fails when it
+ * already exists, so only one process can succeed.
+ */
+async function tryAcquireLock(lockPath: string): Promise<boolean> {
   try {
     await writeFile(lockPath, String(process.pid), { flag: "wx" });
     return true;
@@ -168,6 +187,10 @@ async function tryLock(lockPath: string): Promise<boolean> {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
     throw error;
   }
+}
+
+async function releaseLock(lockPath: string): Promise<void> {
+  await unlink(lockPath).catch(() => undefined);
 }
 
 function isPidAlive(pid: number): boolean {
@@ -180,8 +203,8 @@ function isPidAlive(pid: number): boolean {
   }
 }
 
-/** True when the lock exists and its owner process has exited. */
-async function isDeadLock(lockPath: string): Promise<boolean> {
+/** True when the lock exists and its owner exited without releasing it. */
+async function isLockAbandoned(lockPath: string): Promise<boolean> {
   try {
     const owner = (await readFile(lockPath, "utf8")).trim();
     // Empty: the owner created the file but hasn't written its pid yet.
@@ -191,11 +214,15 @@ async function isDeadLock(lockPath: string): Promise<boolean> {
   }
 }
 
-/** Deletes a `.break` marker left by a process that crashed while holding it. */
-async function removeAbandonedBreak(breakPath: string): Promise<void> {
+function getRecoveryLockPath(lockPath: string): string {
+  return lockPath.replace(/\.lock$/, ".recovery.lock");
+}
+
+/** Deletes a recovery lock left by a process that crashed while holding it. */
+async function clearStaleRecoveryLock(recoveryLockPath: string): Promise<void> {
   try {
-    if (Date.now() - (await stat(breakPath)).mtimeMs > BREAK_STALE_MS) {
-      await unlink(breakPath);
+    if (Date.now() - (await stat(recoveryLockPath)).mtimeMs > RECOVERY_LOCK_STALE_MS) {
+      await unlink(recoveryLockPath);
     }
   } catch {
     // Gone already.
@@ -203,22 +230,23 @@ async function removeAbandonedBreak(breakPath: string): Promise<void> {
 }
 
 /**
- * Removes a lock whose process has exited (a killed worker or dev server).
+ * Removes a lock whose owner exited without releasing it (a killed worker or
+ * dev server), so a waiting worker can take it.
  *
- * Only one worker at a time may do this, by holding `{lock}.break`. Otherwise
- * two workers could both see the dead owner: the first removes the lock, a
- * third worker takes a new one, and the second then removes that live lock,
- * so two workers fetch. Holding the marker, the worker reads the owner again
- * before removing anything. Exported for tests.
+ * Only the holder of the recovery lock may do this. Otherwise two workers
+ * could both see the abandoned lock: the first removes it, a third worker
+ * takes a new one, and the second then removes that live lock, so two workers
+ * fetch. Holding the recovery lock, the worker checks the owner again before
+ * removing anything. Exported for tests.
  */
-export async function removeDeadLock(lockPath: string): Promise<void> {
-  if (!(await isDeadLock(lockPath))) return;
+export async function clearAbandonedLock(lockPath: string): Promise<void> {
+  if (!(await isLockAbandoned(lockPath))) return;
 
-  const breakPath = `${lockPath}.break`;
+  const recoveryLockPath = getRecoveryLockPath(lockPath);
   try {
-    if (!(await tryLock(breakPath))) {
-      // Another worker is removing it; clear its marker only if it crashed.
-      await removeAbandonedBreak(breakPath);
+    if (!(await tryAcquireLock(recoveryLockPath))) {
+      // Another worker is clearing it; remove its recovery lock only if it crashed.
+      await clearStaleRecoveryLock(recoveryLockPath);
       return;
     }
   } catch {
@@ -226,11 +254,11 @@ export async function removeDeadLock(lockPath: string): Promise<void> {
   }
 
   try {
-    if (await isDeadLock(lockPath)) await unlink(lockPath);
+    if (await isLockAbandoned(lockPath)) await unlink(lockPath);
   } catch {
     // Another worker removed it first.
   } finally {
-    await unlink(breakPath).catch(() => undefined);
+    await releaseLock(recoveryLockPath);
   }
 }
 
@@ -262,7 +290,7 @@ async function loadThroughDisk(
   const prefix = `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.`;
   const dataName = `${prefix}${scope}.json`;
   const dataPath = path.join(dir, dataName);
-  const lockPath = path.join(dir, `${prefix}${scope}.lock`);
+  const fetchLockPath = path.join(dir, `${prefix}${scope}.fetch.lock`);
 
   try {
     await mkdir(dir, { recursive: true });
@@ -271,26 +299,26 @@ async function loadThroughDisk(
     return fetchWithRetry(url, options);
   }
 
-  const deadline = Date.now() + LOCK_WAIT_MS;
+  const deadline = Date.now() + FETCH_LOCK_WAIT_MS;
   for (;;) {
     const cached = await readCached(dataPath, maxAgeMs);
     if (cached !== undefined) return cached;
 
-    await removeDeadLock(lockPath);
-    let locked: boolean;
+    await clearAbandonedLock(fetchLockPath);
+    let acquired: boolean;
     try {
-      locked = await tryLock(lockPath);
+      acquired = await tryAcquireLock(fetchLockPath);
     } catch {
       return fetchWithRetry(url, options);
     }
-    if (locked) break;
+    if (acquired) break;
 
     if (Date.now() >= deadline) {
       throw new Error(
         `[admindoor-blog] Timed out waiting for another process to fetch ${url}`,
       );
     }
-    await delay(LOCK_POLL_MS);
+    await delay(FETCH_LOCK_POLL_MS);
   }
 
   try {
@@ -311,7 +339,7 @@ async function loadThroughDisk(
     }
     return text;
   } finally {
-    await unlink(lockPath).catch(() => undefined);
+    await releaseLock(fetchLockPath);
   }
 }
 

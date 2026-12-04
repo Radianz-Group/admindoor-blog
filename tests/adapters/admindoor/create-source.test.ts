@@ -33,7 +33,7 @@ import { getAdmindoorBlogApiUrl } from "../../../src/adapters/admindoor/endpoint
 import {
   clearAdmindoorFetchMemo,
   fetchAdmindoorJsonOnce,
-  removeDeadLock,
+  clearAbandonedLock,
 } from "../../../src/adapters/admindoor/fetch-once";
 
 type Reply = {
@@ -325,57 +325,57 @@ describe("fetchAdmindoorJsonOnce during next build", () => {
 });
 
 /** The pid of a process that has already exited, like a crashed build worker. */
-function deadPid(): number {
+function exitedPid(): number {
   return spawnSync(process.execPath, ["-e", ""]).pid!;
 }
 
-describe("removeDeadLock", () => {
+describe("clearAbandonedLock", () => {
   let lockPath: string;
-  let breakPath: string;
+  let recoveryLockPath: string;
 
   beforeEach(() => {
-    lockPath = path.join(cacheDir, "payload.lock");
-    breakPath = `${lockPath}.break`;
+    lockPath = path.join(cacheDir, "payload.fetch.lock");
+    recoveryLockPath = path.join(cacheDir, "payload.fetch.recovery.lock");
   });
 
-  it("removes a lock whose owner exited, and leaves no marker behind", async () => {
-    writeFileSync(lockPath, String(deadPid()));
+  it("removes a lock whose owner exited, and releases the recovery lock", async () => {
+    writeFileSync(lockPath, String(exitedPid()));
 
-    await removeDeadLock(lockPath);
+    await clearAbandonedLock(lockPath);
 
     expect(existsSync(lockPath)).toBe(false);
-    expect(existsSync(breakPath)).toBe(false);
+    expect(existsSync(recoveryLockPath)).toBe(false);
   });
 
   it("keeps a lock whose owner is running", async () => {
     writeFileSync(lockPath, String(process.pid));
 
-    await removeDeadLock(lockPath);
+    await clearAbandonedLock(lockPath);
 
     expect(existsSync(lockPath)).toBe(true);
   });
 
-  it("leaves the lock to the worker already removing it", async () => {
-    // Another worker holds the marker: it may already have removed the dead
-    // lock, and this file could be a live worker's new lock.
-    writeFileSync(lockPath, String(deadPid()));
-    writeFileSync(breakPath, String(process.pid));
+  it("leaves the lock to the worker holding the recovery lock", async () => {
+    // That worker may already have removed the abandoned lock, and this file
+    // could be a live worker's new lock.
+    writeFileSync(lockPath, String(exitedPid()));
+    writeFileSync(recoveryLockPath, String(process.pid));
 
-    await removeDeadLock(lockPath);
+    await clearAbandonedLock(lockPath);
 
     expect(existsSync(lockPath)).toBe(true);
-    expect(existsSync(breakPath)).toBe(true);
+    expect(existsSync(recoveryLockPath)).toBe(true);
   });
 
-  it("clears a marker left by a crashed check, then removes the lock", async () => {
-    writeFileSync(lockPath, String(deadPid()));
-    writeFileSync(breakPath, String(deadPid()));
+  it("clears a recovery lock left by a crash, then removes the lock", async () => {
+    writeFileSync(lockPath, String(exitedPid()));
+    writeFileSync(recoveryLockPath, String(exitedPid()));
     const old = new Date(Date.now() - 60_000);
-    utimesSync(breakPath, old, old);
+    utimesSync(recoveryLockPath, old, old);
 
-    await removeDeadLock(lockPath);
-    expect(existsSync(breakPath)).toBe(false);
-    await removeDeadLock(lockPath);
+    await clearAbandonedLock(lockPath);
+    expect(existsSync(recoveryLockPath)).toBe(false);
+    await clearAbandonedLock(lockPath);
 
     expect(existsSync(lockPath)).toBe(false);
   });
@@ -390,8 +390,8 @@ describe("removeDeadLock", () => {
     const dataFile = readdirSync(cacheDir).find((name) => name.endsWith(".json"))!;
     rmSync(path.join(cacheDir, dataFile));
     writeFileSync(
-      path.join(cacheDir, dataFile.replace(/\.json$/, ".lock")),
-      String(deadPid()),
+      path.join(cacheDir, dataFile.replace(/\.json$/, ".fetch.lock")),
+      String(exitedPid()),
     );
     clearAdmindoorFetchMemo();
 
