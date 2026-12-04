@@ -4,7 +4,9 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
-These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./README.md#upgrading-to-20) section lists the migration steps.
+## [2.0.0] - 2026-12-04
+
+The README's [Upgrading to 2.0](./README.md#upgrading-to-20) section lists the migration steps.
 
 ### Breaking
 
@@ -89,6 +91,7 @@ First public release. The package was previously distributed privately as `@radi
 3. Remove the `@radianz-group:registry=…` line and GitHub token from your `.npmrc`, and the `NPM_RC` env var on Vercel if it only existed for this package.
 4. Coming from a version before 0.8.0: remove `analytics.gtagId` from the config. UTM-tagged share links are now opt-in with `postPage.share.utm.enabled: true`.
 
-[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Radianz-Group/admindoor-blog/releases/tag/v1.0.0
