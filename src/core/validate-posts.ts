@@ -10,7 +10,10 @@ export interface PostIssue {
   title: string;
   /** What's wrong, e.g. `its body is empty`. */
   reason: string;
-  /** True when the post was left out of the blog; false when it was kept. */
+  /**
+   * True when the post can't be published: it's left out of the blog, or the
+   * build fails (see `validation.onInvalidPost`). False when it was kept.
+   */
   dropped: boolean;
 }
 
@@ -119,24 +122,62 @@ export function validatePosts<T extends BlogPost>(
   return { posts: kept, issues };
 }
 
+/**
+ * What to do with a post that can't be published: leave it out and keep
+ * building (`"drop"`, the default), or fail the build (`"fail"`).
+ */
+export type InvalidPostAction = "drop" | "fail";
+
+function describeIssuePost(issue: PostIssue): string {
+  return `post ${JSON.stringify(issue.title)} (slug ${JSON.stringify(issue.slug)})`;
+}
+
 /** One build-log line per issue, prefixed so it's easy to find. */
-export function formatPostIssue(issue: PostIssue): string {
-  const action = issue.dropped ? "Left out" : "Kept";
-  return `[admindoor-blog] ${action} post ${JSON.stringify(issue.title)} (slug ${JSON.stringify(issue.slug)}): ${issue.reason}.`;
+export function formatPostIssue(
+  issue: PostIssue,
+  onInvalidPost: InvalidPostAction = "drop",
+): string {
+  const action = !issue.dropped
+    ? "Kept"
+    : onInvalidPost === "fail"
+      ? "Can't publish"
+      : "Left out";
+  return `[admindoor-blog] ${action} ${describeIssuePost(issue)}: ${issue.reason}.`;
 }
 
 /**
- * Logs left-out posts with `console.error`, and posts kept with changes with
- * `console.warn`. The same set of issues is logged once per `next build`,
- * not once per build worker.
+ * Logs posts that can't be published with `console.error`, and posts kept
+ * with changes with `console.warn`. The same set of issues is logged once
+ * per `next build`, not once per build worker.
  */
-export function reportPostIssues(issues: PostIssue[]): void {
+export function reportPostIssues(
+  issues: PostIssue[],
+  onInvalidPost: InvalidPostAction = "drop",
+): void {
   if (!issues.length) return;
-  const lines = issues.map((issue) => formatPostIssue(issue));
+  const lines = issues.map((issue) => formatPostIssue(issue, onInvalidPost));
   if (!claimOncePerBuild(lines.join("\n"))) return;
 
   issues.forEach((issue, index) => {
     if (issue.dropped) console.error(lines[index]);
     else console.warn(lines[index]);
   });
+}
+
+/**
+ * Throws one error listing the posts that can't be published, if there are
+ * any. Used when `validation.onInvalidPost` is `"fail"`.
+ */
+export function assertAllPostsPublishable(issues: PostIssue[]): void {
+  const invalid = issues.filter((issue) => issue.dropped);
+  if (!invalid.length) return;
+
+  const count = invalid.length === 1 ? "1 post" : `${invalid.length} posts`;
+  throw new Error(
+    `[admindoor-blog] ${count} can't be published:\n` +
+      invalid
+        .map((issue) => `  - ${describeIssuePost(issue)}: ${issue.reason}.`)
+        .join("\n") +
+      '\nFix them at the source, or set validation.onInvalidPost to "drop" to build without them.',
+  );
 }

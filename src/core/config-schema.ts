@@ -155,6 +155,17 @@ const postPageSchema = z
   })
   .optional();
 
+const validationSchema = z
+  .object({
+    /**
+     * A post that can't be published (unusable or duplicate slug, no title
+     * or excerpt, empty body, missing or invalid publish date) is logged, then
+     * left out (`"drop"`, the default) or fails the build (`"fail"`).
+     */
+    onInvalidPost: z.enum(["drop", "fail"]).optional(),
+  })
+  .optional();
+
 export const blogConfigInputSchema = z.object({
   site: siteSchema,
   routes: routesSchema,
@@ -163,6 +174,7 @@ export const blogConfigInputSchema = z.object({
   search: searchSchema,
   locale: z.string().optional(),
   postPage: postPageSchema,
+  validation: validationSchema,
 });
 
 export type BlogConfig = z.infer<typeof blogConfigInputSchema>;

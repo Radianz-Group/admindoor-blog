@@ -2,7 +2,11 @@ import { DEFAULT_LOCALE } from "../constants";
 import { getReservedPostSlugs } from "../next/paths";
 import type { BlogConfig } from "./config-schema";
 import { formatPostDate } from "./dates";
-import { reportPostIssues, validatePosts } from "./validate-posts";
+import {
+  assertAllPostsPublishable,
+  reportPostIssues,
+  validatePosts,
+} from "./validate-posts";
 import type { BlogPost } from "./types";
 
 function decodePathSegment(segment: string): string {
@@ -20,11 +24,13 @@ export function createBlogDataLayer(config: BlogConfig) {
   let inflightPosts: Promise<BlogPost[]> | null = null;
 
   async function loadPosts(): Promise<BlogPost[]> {
+    const onInvalidPost = config.validation?.onInvalidPost ?? "drop";
     const { posts, issues } = validatePosts(
       await source.getPosts(),
       getReservedPostSlugs(config),
     );
-    reportPostIssues(issues);
+    reportPostIssues(issues, onInvalidPost);
+    if (onInvalidPost === "fail") assertAllPostsPublishable(issues);
     return posts;
   }
 

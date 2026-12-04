@@ -134,6 +134,33 @@ describe("createBlogDataLayer", () => {
     );
   });
 
+  it("fails the build on invalid posts when validation.onInvalidPost is fail", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const layer = createBlogDataLayer({
+      ...configWith(
+        countingSource([post("good"), { ...post("bad", "Bad"), publishedAt: "never" }]),
+      ),
+      validation: { onInvalidPost: "fail" },
+    });
+
+    await expect(layer.getAllPosts()).rejects.toThrow(
+      '[admindoor-blog] 1 post can\'t be published:\n  - post "Bad" (slug "bad"): its publish date "never" isn\'t a valid date.',
+    );
+    expect(error).toHaveBeenCalledWith(
+      '[admindoor-blog] Can\'t publish post "Bad" (slug "bad"): its publish date "never" isn\'t a valid date.',
+    );
+  });
+
+  it("doesn't fail on kept-with-warning posts when validation.onInvalidPost is fail", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const layer = createBlogDataLayer({
+      ...configWith(countingSource([post("Mixed_Case")])),
+      validation: { onInvalidPost: "fail" },
+    });
+
+    expect(await layer.getAllPosts()).toHaveLength(1);
+  });
+
   it("logs the same issues once, however many data layers load them", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const posts = [post("good"), post("good", "Duplicate")];

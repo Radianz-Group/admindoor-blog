@@ -120,6 +120,19 @@ describe("createBlogConfig share options", () => {
     expect(typeof config.postPage?.share?.utm?.content).toBe("function");
   });
 
+  it("accepts validation.onInvalidPost and rejects unknown values", () => {
+    expect(
+      createBlogConfig({ ...baseInput, validation: { onInvalidPost: "fail" } })
+        .validation,
+    ).toEqual({ onInvalidPost: "fail" });
+    expect(() =>
+      createBlogConfig({
+        ...baseInput,
+        validation: { onInvalidPost: "warn" as never },
+      }),
+    ).toThrow();
+  });
+
   it("rejects invalid share options", () => {
     expect(() =>
       createBlogConfig({

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearClaimedReports } from "../../src/core/report-once";
 import type { BlogPost } from "../../src/core/types";
 import {
+  assertAllPostsPublishable,
   formatPostIssue,
   reportPostIssues,
   validatePosts,
@@ -163,5 +164,43 @@ describe("reportPostIssues once per process", () => {
     reportPostIssues([{ ...issue, reason: "it has no title" }]);
 
     expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("labels posts that fail the build", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    reportPostIssues(
+      [{ slug: "a", title: "A", reason: "its body is empty", dropped: true }],
+      "fail",
+    );
+
+    expect(error).toHaveBeenCalledWith(
+      '[admindoor-blog] Can\'t publish post "A" (slug "a"): its body is empty.',
+    );
+  });
+});
+
+describe("assertAllPostsPublishable", () => {
+  it("throws one error listing every post that can't be published", () => {
+    const issues = [
+      { slug: "a", title: "A", reason: "its body is empty", dropped: true },
+      { slug: "B", title: "B", reason: "kept", dropped: false },
+      { slug: "", title: "C", reason: "it has no slug", dropped: true },
+    ];
+
+    expect(() => assertAllPostsPublishable(issues)).toThrow(
+      "[admindoor-blog] 2 posts can't be published:\n" +
+        '  - post "A" (slug "a"): its body is empty.\n' +
+        '  - post "C" (slug ""): it has no slug.\n' +
+        'Fix them at the source, or set validation.onInvalidPost to "drop" to build without them.',
+    );
+  });
+
+  it("doesn't throw for kept posts", () => {
+    expect(() =>
+      assertAllPostsPublishable([
+        { slug: "B", title: "B", reason: "x", dropped: false },
+      ]),
+    ).not.toThrow();
   });
 });

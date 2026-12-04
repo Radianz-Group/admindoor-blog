@@ -76,6 +76,7 @@ export const blogConfig = createBlogConfig({
     notFoundTitle: "Article not found",
     // afterContent: <YourSiteCta />, // optional React slot
   },
+  // validation: { onInvalidPost: "fail" }, // default "drop": leave invalid posts out and keep building
 });
 ```
 
@@ -150,6 +151,15 @@ The build carries on without those posts. Each message names the post and everyt
 ```
 
 A post is **kept**, with a `console.warn`, when its slug isn't lowercase letters, digits and hyphens (its URL is percent-encoded), or when its `updatedAt` isn't a valid date (the `updatedAt` is ignored). Messages are printed once per `next build`, although Next.js loads posts in several worker processes: the first process to report a set of issues leaves a marker in `.next/cache/admindoor-blog`. On Node before 20.16, each process prints its own copy.
+
+To fail the build instead of leaving posts out, set `validation.onInvalidPost` to `"fail"`. Each invalid post is still logged, as `Can't publish post …`, and then the build stops with one error listing them all. Posts kept with a warning never fail the build.
+
+```ts
+createBlogConfig({
+  // ...
+  validation: { onInvalidPost: "fail" }, // default "drop"
+});
+```
 
 Use ISO 8601 dates (`2024-06-15T00:00:00.000Z`): the same string goes into Open Graph, JSON-LD and the sitemap.
 
@@ -494,6 +504,7 @@ Content and routing (not visual theme — see [Theming](#theming--ui-customizati
 - **Share button** — `blogConfig.postPage.share` (`enabled`, `platforms`, `getUrl`). The shared URL defaults to `site.url` + post path; `getUrl: (post, defaultUrl) => string` overrides it (e.g. `` `${defaultUrl}?utm_source=share` ``). An empty result falls back to the default.
 - **Share link UTM tags** — off by default. Set `postPage.share.utm: { enabled: true }` and every share link gets `utm_source` (the platform; `copy_link` / `native_share` for the copy field and native sheet), `utm_medium` (`social`, `email` for email), `utm_campaign` (`blog_share`) and `utm_content` (post slug). Tune with `medium`, `campaign`, `term`, `content` (string or `(post) => string`), `sources` and `mediums` (per-channel overrides). Existing `utm_*` params on the URL are never overwritten.
 - **Routes** — `blogConfig.routes`: `basePath` (default `/blog`; the blog index and post prefix), `listingPath` (default `/blog/p`; pages 2 and up) and `searchPath` (default `{basePath}/search`)
+- **Invalid posts** — `blogConfig.validation.onInvalidPost`: `"drop"` (default) leaves posts that fail [validation](#post-validation) out and keeps building; `"fail"` fails the build. Both log each post once per build.
 - **Locale** — `blogConfig.locale`, a BCP 47 tag such as `en-US` (default `en-IN`). It sets the format of post dates, the Article JSON-LD `inLanguage`, and `og:locale` (written as `en_US`, as Open Graph requires). Set it to your site's language and region. The package doesn't read it from Admindoor, whose blog API sends no locale.
 
 Do **not** put colors or class maps in `createBlogConfig`. Use CSS tokens and/or the `ui` prop below.

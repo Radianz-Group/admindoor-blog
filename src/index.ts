@@ -32,9 +32,11 @@ export {
 } from "./core/dates";
 export {
   CLEAN_SLUG_PATTERN,
+  assertAllPostsPublishable,
   formatPostIssue,
   reportPostIssues,
   validatePosts,
+  type InvalidPostAction,
   type PostIssue,
 } from "./core/validate-posts";
 export {
