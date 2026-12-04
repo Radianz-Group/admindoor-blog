@@ -20,3 +20,6 @@ out/
 .npmrc
 
 examples/**/node_modules/
+
+# Internal planning notes, kept local only
+docs/future-tasks.md
