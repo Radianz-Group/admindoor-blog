@@ -32,6 +32,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 
 ### Added
 
+- Root exports `parsePostDate`, `isValidPostDate` and `toDateTimeAttribute`.
 - `createBlogPostOpengraphImage(config, { fonts })`: optional fonts for the generated OG card, as an array or a function that loads them. Without them, `next/og` downloads Noto fonts from Google Fonts for non-Latin titles while rendering. Exported types: `BlogOgImageFont`, `CreateBlogPostOpengraphImageOptions`.
 
 - **The Admindoor adapter fetches once per build.** `createAdmindoorSource({ projectId })` makes one request per `next build`, however many static-generation workers render pages, through a lock file in `.next/cache/admindoor-blog`. Each build fetches fresh, even when the host restores `.next/cache`. It retries `429`, `5xx` and network errors with backoff (honouring `Retry-After`), never caches a failure, and reuses the payload for 5 minutes in `next dev`. Sites no longer need their own fetch-once cache or a `build` script that clears `.next/cache`.
