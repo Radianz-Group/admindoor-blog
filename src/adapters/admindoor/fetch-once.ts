@@ -35,6 +35,11 @@ const UNSCOPED_MAX_AGE_MS = 30 * 60_000;
 /** How long a worker waits for another worker's fetch, which may be backing off on 429s. */
 const LOCK_WAIT_MS = 15 * 60_000;
 const LOCK_POLL_MS = 200;
+/**
+ * A dead-lock check holds its `.break` marker for a few file operations. One
+ * older than this was left by a process that crashed during the check.
+ */
+const BREAK_STALE_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
 
 /** Validated payload text per URL, for the life of the process. */
@@ -175,16 +180,57 @@ function isPidAlive(pid: number): boolean {
   }
 }
 
-/** Removes a lock whose process has exited (a killed worker or dev server). */
-async function removeDeadLock(lockPath: string): Promise<void> {
+/** True when the lock exists and its owner process has exited. */
+async function isDeadLock(lockPath: string): Promise<boolean> {
   try {
     const owner = (await readFile(lockPath, "utf8")).trim();
     // Empty: the owner created the file but hasn't written its pid yet.
-    if (!owner || isPidAlive(Number(owner))) return;
-    if ((await readFile(lockPath, "utf8")).trim() !== owner) return;
-    await unlink(lockPath);
+    return owner !== "" && !isPidAlive(Number(owner));
   } catch {
-    // No lock, or another worker removed it first.
+    return false;
+  }
+}
+
+/** Deletes a `.break` marker left by a process that crashed while holding it. */
+async function removeAbandonedBreak(breakPath: string): Promise<void> {
+  try {
+    if (Date.now() - (await stat(breakPath)).mtimeMs > BREAK_STALE_MS) {
+      await unlink(breakPath);
+    }
+  } catch {
+    // Gone already.
+  }
+}
+
+/**
+ * Removes a lock whose process has exited (a killed worker or dev server).
+ *
+ * Only one worker at a time may do this, by holding `{lock}.break`. Otherwise
+ * two workers could both see the dead owner: the first removes the lock, a
+ * third worker takes a new one, and the second then removes that live lock,
+ * so two workers fetch. Holding the marker, the worker reads the owner again
+ * before removing anything. Exported for tests.
+ */
+export async function removeDeadLock(lockPath: string): Promise<void> {
+  if (!(await isDeadLock(lockPath))) return;
+
+  const breakPath = `${lockPath}.break`;
+  try {
+    if (!(await tryLock(breakPath))) {
+      // Another worker is removing it; clear its marker only if it crashed.
+      await removeAbandonedBreak(breakPath);
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  try {
+    if (await isDeadLock(lockPath)) await unlink(lockPath);
+  } catch {
+    // Another worker removed it first.
+  } finally {
+    await unlink(breakPath).catch(() => undefined);
   }
 }
 
