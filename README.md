@@ -474,7 +474,7 @@ This doesn't restrict scripts. A `script-src` policy depends on what else your s
 3. **Route segment config.** Remove `dynamic = "force-static"` and `revalidate = false` from blog routes, and the `.next/cache` clean-up from your build script, if you added them for the package. Add `export const dynamicParams = false` to the listing, post and image routes, and `generateStaticParams` to the image routes (see [Route files](#2-route-files)).
 4. **Redirects.** Keep `getBlogRedirects` in `next.config.ts`; it no longer sends `/blog` to `/blog/p/1`, and with search on it sends old `/blog?q=` links to `/blog/search`. With `output: "export"`, delete the old `/blog` → `/blog/p/1` rule from `vercel.json` and add the search rule (see above). Don't redirect `/blog/p/1` to `/blog` yet: browsers that cached 1.x's permanent `/blog` → `/blog/p/1` redirect would loop.
 5. **Your own links.** Links to `/blog/p/1` should point at `/blog`, and links to `/blog?q=` at `/blog/search?q=`. `getListingPageUrl(config, 1)` and `getBlogSearchUrl` already return the new URLs.
-6. **Components, if you render them directly.** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`. `BlogPagination` takes `firstPageHref` for page 1.
+6. **Components, if you render them directly.** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`. `BlogPagination` takes `firstPageHref` for page 1 (default `/blog`, or `{basePath}/1` with a custom `basePath`).
 
 See [CHANGELOG.md](./CHANGELOG.md) for everything else in 2.0.
 

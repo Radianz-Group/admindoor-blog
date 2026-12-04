@@ -45,7 +45,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - `createBlogIndexPage` route factory for the blog index.
 - `routes.searchPath` (default `{basePath}/search`), `getBlogSearchPath`, and `getReservedPostSlugs`.
 - `getBlogRedirects` and the path helpers accept just the `routes` (and `search`) settings, so `next.config` doesn't have to import the whole blog config.
-- `BlogPagination` takes `firstPageHref`, the URL of page 1.
+- `BlogPagination` takes `firstPageHref`, the URL of page 1. Without it, page 1 is `/blog` with the default `basePath`, or `{basePath}/1` with a custom one.
 - `validation.onInvalidPost` (`"drop"` or `"fail"`, default `"drop"`) chooses whether posts that fail validation are left out or fail the build.
 - Post validation helpers: `validatePosts`, `formatPostIssue`, `reportPostIssues`, `assertAllPostsPublishable`, `CLEAN_SLUG_PATTERN` and the `PostIssue` and `InvalidPostAction` types.
 - The README covers static export, Cache Components, security headers, robots, and the image hosts Admindoor serves from. The example app now has all route files, static OG images, `robots.ts`, security headers and `poweredByHeader: false`.

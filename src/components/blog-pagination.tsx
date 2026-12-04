@@ -15,7 +15,10 @@ export interface BlogPaginationProps {
   totalPages: number;
   /** Prefix for listing pages 2 and up, e.g. `/blog/p`. Page 2 is `{basePath}/2`. */
   basePath?: string;
-  /** URL of page 1, the blog index. Default `/blog`. */
+  /**
+   * URL of page 1, the blog index. Default `/blog` with the default `basePath`,
+   * otherwise `{basePath}/1`, which also renders page 1.
+   */
   firstPageHref?: string;
   className?: string;
   classNames?: BlogPaginationClassNames;
@@ -25,7 +28,9 @@ export function BlogPagination({
   currentPage,
   totalPages,
   basePath = DEFAULT_BLOG_LISTING_PATH,
-  firstPageHref = DEFAULT_BLOG_BASE_PATH,
+  firstPageHref = basePath === DEFAULT_BLOG_LISTING_PATH
+    ? DEFAULT_BLOG_BASE_PATH
+    : `${basePath}/1`,
   className,
   classNames,
 }: BlogPaginationProps) {
