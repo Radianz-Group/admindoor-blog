@@ -27,7 +27,13 @@ import {
   fetchAdmindoorJsonOnce,
 } from "../../../src/adapters/admindoor/fetch-once";
 
-type Reply = { status: number; body?: string; headers?: Record<string, string> };
+type Reply = {
+  status: number;
+  body?: string;
+  headers?: Record<string, string>;
+  /** Drop the connection instead of answering. */
+  reset?: boolean;
+};
 
 let server: http.Server;
 let baseUrl: string;
@@ -40,6 +46,10 @@ beforeAll(async () => {
   server = http.createServer((request, response) => {
     requests.push(request.url ?? "");
     const reply = replies.shift() ?? { status: 200, body: payload };
+    if (reply.reset) {
+      request.socket.destroy();
+      return;
+    }
     response.writeHead(reply.status, reply.headers);
     response.end(reply.body ?? "");
   });
@@ -168,6 +178,25 @@ describe("createAdmindoorSource fetching", () => {
       createAdmindoorSource({ apiUrl: nextUrl() }).getPosts(),
     ).rejects.toThrow(/404/);
     expect(requests).toHaveLength(1);
+  });
+
+  it("retries a dropped connection", async () => {
+    replies = [{ status: 0, reset: true }];
+
+    expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
+      3,
+    );
+    expect(requests).toHaveLength(2);
+  });
+
+  it("does not retry a configuration mistake", async () => {
+    await expect(
+      fetchAdmindoorBlogContent({ apiUrl: "www.example.com/api/v1/x/content" }),
+    ).rejects.toThrow(/Invalid URL/);
+    await expect(
+      fetchAdmindoorBlogContent({ apiUrl: "ftp://127.0.0.1/api/v1/x/content" }),
+    ).rejects.toThrow(/not supported/);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it("does not cache a failure", async () => {

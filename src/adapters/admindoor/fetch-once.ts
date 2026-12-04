@@ -86,8 +86,34 @@ function backoffMs(error: unknown, attempt: number): number {
   return Math.min(MAX_BACKOFF_MS, (fromServer ?? exponential) + jitter);
 }
 
+/**
+ * Error codes of failures that may pass on their own: dropped or refused
+ * connections, DNS hiccups, timeouts, and a compressed body cut short.
+ */
+const RETRYABLE_ERROR_CODES = new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ECONNABORTED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "ENETDOWN",
+  "EHOSTUNREACH",
+  "EHOSTDOWN",
+  "Z_BUF_ERROR",
+]);
+
+/**
+ * Retries 429, 5xx and network errors. Anything else, such as an invalid URL,
+ * an unsupported protocol or a redirect loop, fails at once: retrying it only
+ * delays the error.
+ */
 function isRetryable(error: unknown): boolean {
-  return error instanceof AdmindoorHttpError ? error.retryable : true;
+  if (error instanceof AdmindoorHttpError) return error.retryable;
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code !== undefined && RETRYABLE_ERROR_CODES.has(code);
 }
 
 async function fetchWithRetry(

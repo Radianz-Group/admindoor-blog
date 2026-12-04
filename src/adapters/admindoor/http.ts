@@ -106,7 +106,11 @@ export function getText(
     );
 
     request.on("timeout", () => {
-      request.destroy(new Error(`Timed out after ${timeoutMs}ms fetching ${url}`));
+      const error: NodeJS.ErrnoException = new Error(
+        `Timed out after ${timeoutMs}ms fetching ${url}`,
+      );
+      error.code = "ETIMEDOUT";
+      request.destroy(error);
     });
     request.on("error", reject);
   });
