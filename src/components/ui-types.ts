@@ -100,7 +100,10 @@ export interface BlogArticleCardData {
   href: string;
   title: string;
   description?: string;
+  /** The date as shown, e.g. "15 June 2024". */
   date?: string;
+  /** The same date in ISO 8601 form, for the `<time dateTime>` attribute. */
+  dateTime?: string;
   category?: string;
   author?: string;
   authorImage?: string;

@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { BlogConfig } from "admindoor-blog";
-import { formatPostDate } from "admindoor-blog";
+import { formatPostDate, toDateTimeAttribute } from "admindoor-blog";
 import type { BlogPost } from "admindoor-blog";
 import { DEFAULT_LISTING_TITLE, DEFAULT_LOCALE } from "admindoor-blog/constants";
 import {
@@ -42,6 +42,7 @@ export function BlogPostPage({
 }: BlogPostPageProps) {
   const locale = config.locale ?? DEFAULT_LOCALE;
   const formattedDate = formatPostDate(post.publishedAt, locale);
+  const publishedDateTime = toDateTimeAttribute(post.publishedAt);
   const structuredData = buildBlogPostStructuredData(config, post, { homeHref });
   const blogHref = getListingPageUrl(config, 1);
   const shareUrl = getPostShareUrl(config, post);
@@ -139,14 +140,15 @@ export function BlogPostPage({
                     </span>
                   </>
                 ) : null}
-                <p
+                <time
+                  dateTime={publishedDateTime}
                   className={cn(
                     "shrink-0 text-xs whitespace-nowrap text-(--blog-muted-fg)",
                     classNames?.date,
                   )}
                 >
                   {formattedDate}
-                </p>
+                </time>
               </div>
             </div>
             {shareEnabled ? (

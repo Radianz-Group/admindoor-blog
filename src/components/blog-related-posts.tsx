@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { BlogConfig } from "admindoor-blog";
-import { formatPostDate } from "admindoor-blog";
+import { formatPostDate, toDateTimeAttribute } from "admindoor-blog";
 import type { BlogPost } from "admindoor-blog";
 import { DEFAULT_LOCALE, DEFAULT_RELATED_POSTS_TITLE } from "admindoor-blog/constants";
 import { getPostUrl } from "admindoor-blog/next";
@@ -44,6 +44,7 @@ export function BlogRelatedPosts({
     title: post.title,
     description: post.excerpt,
     date: formatPostDate(post.publishedAt, locale),
+    dateTime: toDateTimeAttribute(post.publishedAt),
     category: post.seo?.primaryTopic,
     author: post.author,
     authorImage: post.authorImage,

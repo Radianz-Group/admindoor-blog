@@ -1,5 +1,5 @@
 import type { BlogConfig } from "admindoor-blog";
-import { formatPostDate } from "admindoor-blog";
+import { formatPostDate, toDateTimeAttribute } from "admindoor-blog";
 import type { BlogPost } from "admindoor-blog";
 import {
   DEFAULT_LISTING_EMPTY_MESSAGE,
@@ -55,6 +55,7 @@ export function BlogListingPage({
     title: post.title,
     description: post.excerpt,
     date: formatPostDate(post.publishedAt, locale),
+    dateTime: toDateTimeAttribute(post.publishedAt),
     category: post.seo?.primaryTopic,
     author: post.author,
     authorImage: post.authorImage,

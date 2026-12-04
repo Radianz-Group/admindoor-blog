@@ -702,6 +702,8 @@ export const listingUi: BlogListingUi = {
 };
 ```
 
+`article.date` is the formatted date ("15 June 2024") and `article.dateTime` the same date in ISO 8601 form; a custom card should render `<time dateTime={article.dateTime}>{article.date}</time>`.
+
 Or build a fully custom card from exported primitives (`BlogCard`, `BlogBadge`, `BlogButton`, …).
 
 ### `data-slot` escape hatch

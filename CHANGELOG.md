@@ -19,6 +19,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 
 ### Fixed
 
+- Article card dates now set `<time dateTime>` to the ISO 8601 date instead of the formatted label ("15 June 2024"), which wasn't a valid machine-readable date. The post page date is now a `<time>` element too. Custom cards get the ISO date as `dateTime` on `BlogArticleCardData`.
 - Links in post content now keep exactly the `target` and `rel` the CMS sent. Before this, every link was given `target="_blank" rel="noopener noreferrer nofollow"`, whatever Admindoor sent. That made links to your own pages `nofollow`, so they counted for nothing in search.
 - TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.

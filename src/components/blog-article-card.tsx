@@ -29,6 +29,7 @@ export function BlogArticleCard({
   title,
   description,
   date,
+  dateTime,
   category,
   author,
   authorImage,
@@ -128,10 +129,12 @@ export function BlogArticleCard({
             ) : (
               <span aria-hidden />
             )}
-            {date ? (
-              <time className="shrink-0" dateTime={date}>
+            {date && dateTime ? (
+              <time className="shrink-0" dateTime={dateTime}>
                 {date}
               </time>
+            ) : date ? (
+              <span className="shrink-0">{date}</span>
             ) : null}
           </div>
           <BlogCardTitle className={classNames?.title}>{title}</BlogCardTitle>

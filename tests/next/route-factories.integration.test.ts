@@ -131,6 +131,30 @@ describe("route factories", () => {
     expect(html).toContain('href="/blog/first-post"');
   });
 
+  it("gives listing card dates an ISO dateTime and a formatted label", async () => {
+    const html = renderToStaticMarkup(
+      await createBlogIndexPage(makeConfig()).default(),
+    );
+
+    expect(html).toContain(
+      '<time class="shrink-0" dateTime="2024-01-15T00:00:00.000Z">',
+    );
+    expect(html).toContain(">15 January 2024</time>");
+    expect(html).not.toMatch(/dateTime="\d{1,2} [A-Z]/);
+  });
+
+  it("renders the post page date as a <time> with an ISO dateTime", async () => {
+    const html = renderToStaticMarkup(
+      await createBlogPostPage(makeConfig()).default({
+        params: Promise.resolve({ slug: "first-post" }),
+      }),
+    );
+
+    expect(html).toMatch(
+      /<time dateTime="2024-01-15T00:00:00.000Z"[^>]*>15 January 2024<\/time>/,
+    );
+  });
+
   it("links pagination page 1 to the blog index", async () => {
     const config = makeConfig({ listing: { title: "Blog", postsPerPage: 1 } });
     const html = renderToStaticMarkup(
