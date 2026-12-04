@@ -61,14 +61,18 @@ export function toAbsoluteSiteUrl(siteUrl: string, path: string): string {
 
 /**
  * Converts a BCP 47 locale (`en-IN`) to the `language_TERRITORY` form Open
- * Graph expects for `og:locale` (`en_IN`).
+ * Graph expects for `og:locale` (`en_IN`). A script subtag is left out, so
+ * `zh-Hant-TW` becomes `zh_TW`. A value that isn't a valid locale is returned
+ * trimmed.
  */
 export function toOpenGraphLocale(locale: string): string {
-  const [language, region] = locale.trim().split(/[-_]/);
-  if (!language) return locale;
-  return region
-    ? `${language.toLowerCase()}_${region.toUpperCase()}`
-    : language.toLowerCase();
+  const trimmed = locale.trim();
+  try {
+    const { language, region } = new Intl.Locale(trimmed.replace(/_/g, "-"));
+    return region ? `${language}_${region}` : language;
+  } catch {
+    return trimmed;
+  }
 }
 
 /** Normalizes a Twitter/X handle to the `@name` form expected by metadata. */

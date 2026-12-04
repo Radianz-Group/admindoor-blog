@@ -27,7 +27,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
 - Blog page titles no longer show the site name twice when the site's root layout sets a title template (for example `%s | Site`). Every blog `<title>` is now returned as `{ absolute }`, so the root template isn't applied on top. Sites without a root template get the same titles as before.
 - A failed content load is no longer cached by the data layer. The next call tries again instead of failing until the server restarts.
-- `og:locale` is now in the Open Graph `language_TERRITORY` form (`en_IN`) instead of the BCP 47 form (`en-IN`). JSON-LD `inLanguage` is unchanged.
+- `og:locale` is now in the Open Graph `language_TERRITORY` form (`en_IN`) instead of the BCP 47 form (`en-IN`). A script subtag is left out, so `zh-Hant-TW` becomes `zh_TW`. JSON-LD `inLanguage` is unchanged.
 - Underlined text in post content is no longer stripped (`<u>`, TipTap's `underline` mark).
 - `mailto:` and `tel:` links in post content keep their `href`. Before this, only `https:` links did, and the rest rendered as unclickable text. Plain `http:` links still lose their `href`.
 - Long post titles no longer overflow the generated OG card (posts without a cover image). Titles over 140 characters are shortened at a word boundary, and longer titles are drawn smaller.

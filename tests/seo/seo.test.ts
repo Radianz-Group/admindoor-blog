@@ -524,6 +524,10 @@ describe("og:locale", () => {
     ["en-us", "en_US"],
     ["en_HK", "en_HK"],
     ["fr", "fr"],
+    ["zh-Hant-TW", "zh_TW"],
+    ["sr-Latn-RS", "sr_RS"],
+    ["zh-Hant", "zh"],
+    [" not a locale! ", "not a locale!"],
   ])("converts %s to %s", (input, expected) => {
     expect(toOpenGraphLocale(input)).toBe(expected);
   });
