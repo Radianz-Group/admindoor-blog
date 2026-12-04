@@ -7,9 +7,23 @@ import {
   sortPostsByDate,
 } from "../../../src/adapters/admindoor/normalize";
 
+const validRaw = {
+  urlSlug: "valid-post",
+  title: "Valid Post",
+  excerpt: "An excerpt.",
+  publishedAt: "2024-06-15T00:00:00.000Z",
+};
+
+/** `validRaw` without a publish date. */
+const rest = {
+  urlSlug: validRaw.urlSlug,
+  title: validRaw.title,
+  excerpt: validRaw.excerpt,
+};
+
 describe("normalizeAdmindoorPost", () => {
   const response = sampleResponse as AdmindoorContentResponse;
-  const [firstRaw, secondRaw, invalidRaw] = response.blogs ?? [];
+  const [firstRaw, secondRaw] = response.blogs ?? [];
 
   it("normalizes a full post from the fixture", () => {
     const post = normalizeAdmindoorPost(firstRaw);
@@ -107,21 +121,65 @@ describe("normalizeAdmindoorPost", () => {
     );
   });
 
-  it("returns null for invalid posts", () => {
-    expect(normalizeAdmindoorPost(invalidRaw)).toBeNull();
-    expect(normalizeAdmindoorPost({})).toBeNull();
+  it("maps invalid posts without judging them, for the validation layer to check", () => {
+    expect(
+      normalizeAdmindoorPost({ title: "Invalid Post", excerpt: "No slug." }),
+    ).toMatchObject({
+      slug: "",
+      title: "Invalid Post",
+      publishedAt: "",
+    });
+    expect(normalizeAdmindoorPost(null as never)).toMatchObject({
+      slug: "",
+      title: "",
+    });
+    expect(
+      normalizeAdmindoorPost({ ...validRaw, publishedAt: "18/02/2025" }).publishedAt,
+    ).toBe("18/02/2025");
+  });
+
+  it("falls back to createdAt only when publishedAt is missing or blank", () => {
+    const createdAt = "2024-01-01T00:00:00.000Z";
+
+    expect(normalizeAdmindoorPost({ ...rest, createdAt }).publishedAt).toBe(createdAt);
+    expect(
+      normalizeAdmindoorPost({ ...rest, publishedAt: " ", createdAt }).publishedAt,
+    ).toBe(createdAt);
+    expect(
+      normalizeAdmindoorPost({ ...rest, publishedAt: "18/02/2025", createdAt })
+        .publishedAt,
+    ).toBe("18/02/2025");
+  });
+
+  it("drops updatedAt when it is the same moment as the publish date", () => {
+    expect(
+      normalizeAdmindoorPost({ ...validRaw, updatedAt: "2024-06-15T00:00:00Z" })
+        .updatedAt,
+    ).toBeUndefined();
+    expect(
+      normalizeAdmindoorPost({ ...validRaw, updatedAt: "2024-07-01T00:00:00.000Z" })
+        .updatedAt,
+    ).toBe("2024-07-01T00:00:00.000Z");
   });
 });
 
 describe("sortPostsByDate", () => {
-  it("sorts posts newest first", () => {
+  it("sorts posts newest first, with invalid dates last", () => {
     const response = sampleResponse as AdmindoorContentResponse;
-    const posts = (response.blogs ?? [])
-      .map((item) => normalizeAdmindoorPost(item))
-      .filter((post): post is NonNullable<typeof post> => post !== null);
+    const posts = (response.blogs ?? []).map((item) => normalizeAdmindoorPost(item));
+    const undated = normalizeAdmindoorPost({
+      ...validRaw,
+      urlSlug: "bad",
+      publishedAt: "x",
+    });
 
-    const sorted = sortPostsByDate(posts);
+    const sorted = sortPostsByDate([undated, ...posts]);
 
-    expect(sorted.map((post) => post.slug)).toEqual(["second-post", "first-post"]);
+    expect(sorted.map((post) => post.slug)).toEqual([
+      "second-post",
+      "first-post",
+      "bad",
+      "",
+    ]);
   });
 });

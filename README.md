@@ -105,6 +105,8 @@ The blog is a statically generated site first; Admindoor is one way to feed it. 
 
 A missing project ID, a non-OK response or a payload without a `blogs` array fails the build with a clear message, rather than deploying an empty blog.
 
+The publish date is `publishedAt`, or `createdAt` when `publishedAt` is missing or blank. An `updatedAt` at the same moment as the publish date isn't treated as a modification. Posts that can't be published are left out at build time, with a console message; see [Post validation](#post-validation) below.
+
 **Admindoor, with your own data.** Pass `data` to skip fetching: a payload, or a function that returns one. The package only normalizes it. To change posts before the package sees them, fetch with the same once-per-build cache and edit the payload:
 
 ```ts
@@ -131,10 +133,25 @@ content: {
 },
 ```
 
-**Slugs.** Every source goes through the same slug check at build time:
+#### Post validation
 
-- A post is **left out**, with a build warning, when its slug is empty, contains `/`, `\`, `?` or `#`, is taken by a blog route (`p` and `search` with the default routes), or repeats an earlier post's slug (the first one wins).
-- A slug that isn't lowercase letters, digits and hyphens is **kept** with a warning, and its URL is percent-encoded.
+Posts from every content source go through one validation layer at build time (`validatePosts`). A post is **left out**, and logged with `console.error`, when:
+
+- its slug is empty, starts or ends with whitespace, is `.` or `..`, contains `/`, `\`, `?` or `#`, or is taken by a blog route (`p` and `search` with the default routes);
+- an earlier post already uses its slug (the first valid one is kept);
+- it has no title or excerpt;
+- its body is empty (no text and no media);
+- its publish date is missing or isn't a date `Date` can parse.
+
+The build carries on without those posts. Each message names the post and everything wrong with it:
+
+```
+[admindoor-blog] Left out post "My post" (slug "my-post"): its body is empty; its publish date "18/02/2025" isn't a valid date.
+```
+
+A post is **kept**, with a `console.warn`, when its slug isn't lowercase letters, digits and hyphens (its URL is percent-encoded), or when its `updatedAt` isn't a valid date (the `updatedAt` is ignored). Next.js loads posts in each build worker, so the same message can appear several times in one build log.
+
+Use ISO 8601 dates (`2024-06-15T00:00:00.000Z`): the same string goes into Open Graph, JSON-LD and the sitemap.
 
 ### 2. Route files
 

@@ -32,10 +32,11 @@ export {
 } from "./core/dates";
 export {
   CLEAN_SLUG_PATTERN,
-  formatSlugIssue,
-  validatePostSlugs,
-  type SlugIssue,
-} from "./core/slugs";
+  formatPostIssue,
+  reportPostIssues,
+  validatePosts,
+  type PostIssue,
+} from "./core/validate-posts";
 export {
   buildSearchIndex,
   buildSearchRecords,

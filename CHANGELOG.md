@@ -14,12 +14,14 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - **The `content: { type: "admindoor", apiUrl }` shorthand was removed.** Use `content: createAdmindoorSource({ projectId })` (or `{ apiUrl }`) from `admindoor-blog/adapters/admindoor`. The core package no longer depends on the Admindoor adapter, so the root `admindoor-blog` entry stays safe to import from client components. Passing the old shorthand fails with a message that says what to use instead.
 - **The Admindoor source fails instead of returning an empty blog.** A missing project ID or URL, or a payload without a `blogs` array, now fails the build. Before this, an empty `apiUrl` or a malformed response silently produced an empty blog.
 - **Listing page params must be canonical.** `/blog/p/02`, `/blog/p/2.0` and `/blog/p/+2` now return 404 instead of duplicating `/blog/p/2`. `parsePageNumber` accepts only `^[1-9]\d*$`.
-- **Posts with unusable slugs are left out**, with a build warning: an empty slug, one containing `/`, `\`, `?` or `#`, one taken by a blog route (`p`, `search`), or a duplicate of an earlier post's slug (the first one wins). Other slugs that aren't lowercase-and-hyphens are kept with a warning, and post URLs now percent-encode slugs.
+- **Every post goes through one validation layer** (`validatePosts`), whatever the content source. A post is left out, with a `console.error` naming it and everything wrong with it, when its slug is empty, contains `/`, `\`, `?` or `#`, is taken by a blog route (`p`, `search`) or repeats an earlier post's slug, when it has no title or excerpt, when its body is empty, or when its publish date is missing or isn't a valid date. The build carries on without it. Before this, the Admindoor adapter dropped posts missing a field without a message, posts with an empty body were published blank, and a post with an unparseable date crashed the build with `RangeError: Invalid time value`. Slugs that aren't lowercase-and-hyphens are kept with a warning, and post URLs now percent-encode slugs.
 - **Component props:** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`.
+- `normalizeAdmindoorPost` always returns a `BlogPost` (missing text fields become `""`) and no longer returns `null`; the validation layer decides what is published.
 
 ### Fixed
 
 - Article card dates now set `<time dateTime>` to the ISO 8601 date instead of the formatted label ("15 June 2024"), which wasn't a valid machine-readable date. The post page date is now a `<time>` element too. Custom cards get the ISO date as `dateTime` on `BlogArticleCardData`.
+- An `updatedAt` that isn't a valid date is ignored with a build warning instead of going into Open Graph, JSON-LD and the sitemap. An `updatedAt` at the same moment as the publish date, written differently (`…T00:00:00Z` and `…T00:00:00.000Z`), is no longer reported as a modification.
 - Links in post content now keep exactly the `target` and `rel` the CMS sent. Before this, every link was given `target="_blank" rel="noopener noreferrer nofollow"`, whatever Admindoor sent. That made links to your own pages `nofollow`, so they counted for nothing in search.
 - TipTap no longer adds its default `target="_blank"` and `rel="noopener noreferrer nofollow"` to links that don't set them. A link without `target` or `rel` in the CMS is rendered without them.
 - Inline code, code blocks, strikethrough and horizontal rules from the CMS are no longer removed from post content, and numbered lists keep their `start` number. The sanitizer was dropping `<code>`, `<pre>`, `<s>`, `<hr>` and `<ol start>`.
@@ -43,7 +45,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - `routes.searchPath` (default `{basePath}/search`), `getBlogSearchPath`, and `getReservedPostSlugs`.
 - `getBlogRedirects` and the path helpers accept just the `routes` (and `search`) settings, so `next.config` doesn't have to import the whole blog config.
 - `BlogPagination` takes `firstPageHref`, the URL of page 1.
-- Slug validation helpers: `validatePostSlugs`, `formatSlugIssue`, `CLEAN_SLUG_PATTERN`.
+- Post validation helpers: `validatePosts`, `formatPostIssue`, `reportPostIssues`, `CLEAN_SLUG_PATTERN` and the `PostIssue` type.
 - The README covers static export, Cache Components, security headers, robots, and the image hosts Admindoor serves from. The example app now has all route files, static OG images, `robots.ts`, security headers and `poweredByHeader: false`.
 - `site.titleTemplate` sets the `<title>` format for blog pages. `%s` is the page title, and the default is `"%s - {site.name}"`. Use it to match the separator the rest of your site uses, for example `"%s | Your Site"`.
 

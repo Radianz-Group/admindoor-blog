@@ -1,0 +1,133 @@
+import { parsePostDate } from "./dates";
+import type { BlogPost } from "./types";
+
+/** Lowercase letters and digits in hyphen-separated words, e.g. `my-first-post`. */
+export const CLEAN_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export interface PostIssue {
+  slug: string;
+  title: string;
+  /** What's wrong, e.g. `its body is empty`. */
+  reason: string;
+  /** True when the post was left out of the blog; false when it was kept. */
+  dropped: boolean;
+}
+
+function hasText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+/** True when the HTML has visible text or media. */
+function hasBody(html: unknown): boolean {
+  if (typeof html !== "string") return false;
+  if (/<(img|picture|video|audio|iframe|svg|embed|object)\b/i.test(html)) return true;
+  return (
+    html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;|&#160;/gi, "")
+      .trim() !== ""
+  );
+}
+
+function slugProblem(slug: string, reserved: Set<string>): string | undefined {
+  if (!slug.trim()) return "it has no slug";
+  if (slug !== slug.trim()) return "the slug starts or ends with whitespace";
+  if (slug === "." || slug === "..") return "the slug is a relative path";
+  if (/[/\\?#]/.test(slug)) return 'the slug contains "/", "\\", "?" or "#"';
+  if (reserved.has(slug)) return "a blog route already uses this slug";
+  return undefined;
+}
+
+/** Why the post can't be published, slug duplicates aside. */
+function postProblems(post: BlogPost, reserved: Set<string>): string[] {
+  const problems: string[] = [];
+  const slug = typeof post.slug === "string" ? post.slug : "";
+  const slugIssue = slugProblem(slug, reserved);
+  if (slugIssue) problems.push(slugIssue);
+  if (!hasText(post.title)) problems.push("it has no title");
+  if (!hasText(post.excerpt)) problems.push("it has no excerpt");
+  if (!hasBody(post.content)) problems.push("its body is empty");
+  if (!hasText(post.publishedAt)) {
+    problems.push("it has no publish date");
+  } else if (parsePostDate(post.publishedAt) === undefined) {
+    problems.push(
+      `its publish date ${JSON.stringify(post.publishedAt)} isn't a valid date`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * The validation layer every content source goes through at build time.
+ *
+ * Leaves out a post with no usable slug (empty, containing `/`, `\`, `?` or
+ * `#`, or taken by a blog route), a slug an earlier post already uses, no
+ * title or excerpt, an empty body, or a missing or invalid publish date.
+ *
+ * Keeps, and reports, a post whose slug isn't lowercase-and-hyphens (its URL
+ * is percent-encoded) or whose `updatedAt` isn't a valid date (it's removed).
+ */
+export function validatePosts<T extends BlogPost>(
+  posts: T[],
+  reservedSlugs: string[] = [],
+): { posts: T[]; issues: PostIssue[] } {
+  const reserved = new Set(reservedSlugs);
+  const seen = new Set<string>();
+  const kept: T[] = [];
+  const issues: PostIssue[] = [];
+
+  for (const post of posts) {
+    const slug = typeof post.slug === "string" ? post.slug : "";
+    const title = typeof post.title === "string" ? post.title : "";
+    const problems = postProblems(post, reserved);
+    if (!problems.length && seen.has(slug)) {
+      problems.push("an earlier post already uses this slug");
+    }
+
+    if (problems.length) {
+      issues.push({ slug, title, reason: problems.join("; "), dropped: true });
+      continue;
+    }
+
+    seen.add(slug);
+    let checked = post;
+
+    if (post.updatedAt !== undefined && parsePostDate(post.updatedAt) === undefined) {
+      issues.push({
+        slug,
+        title,
+        reason: `its updatedAt ${JSON.stringify(post.updatedAt)} isn't a valid date, so it's ignored`,
+        dropped: false,
+      });
+      checked = { ...post, updatedAt: undefined };
+    }
+
+    if (!CLEAN_SLUG_PATTERN.test(slug)) {
+      issues.push({
+        slug,
+        title,
+        reason:
+          "the slug isn't lowercase letters, digits and hyphens; its URL is percent-encoded",
+        dropped: false,
+      });
+    }
+
+    kept.push(checked);
+  }
+
+  return { posts: kept, issues };
+}
+
+/** One build-log line per issue, prefixed so it's easy to find. */
+export function formatPostIssue(issue: PostIssue): string {
+  const action = issue.dropped ? "Left out" : "Kept";
+  return `[admindoor-blog] ${action} post ${JSON.stringify(issue.title)} (slug ${JSON.stringify(issue.slug)}): ${issue.reason}.`;
+}
+
+/** Logs left-out posts with `console.error` and kept-with-changes posts with `console.warn`. */
+export function reportPostIssues(issues: PostIssue[]): void {
+  for (const issue of issues) {
+    if (issue.dropped) console.error(formatPostIssue(issue));
+    else console.warn(formatPostIssue(issue));
+  }
+}

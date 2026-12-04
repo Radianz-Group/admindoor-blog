@@ -19,6 +19,7 @@ import sampleResponse from "../../fixtures/admindoor/sample-response.json";
 import {
   createAdmindoorSource,
   fetchAdmindoorBlogContent,
+  normalizeAdmindoorResponse,
 } from "../../../src/adapters/admindoor/create-source";
 import { getAdmindoorBlogApiUrl } from "../../../src/adapters/admindoor/endpoints";
 import {
@@ -75,14 +76,33 @@ describe("createAdmindoorSource with data", () => {
   it("normalizes a payload you pass, without fetching", async () => {
     const posts = await createAdmindoorSource({ data: sampleResponse }).getPosts();
 
-    expect(posts.map((post) => post.slug)).toEqual(["second-post", "first-post"]);
+    // The fixture's invalid post is passed on (last, having no date) for the
+    // data layer's validation layer to leave out.
+    expect(posts.map((post) => post.slug)).toEqual(["second-post", "first-post", ""]);
     expect(requests).toHaveLength(0);
   });
 
   it("accepts a function returning the payload", async () => {
     const source = createAdmindoorSource({ data: async () => sampleResponse });
 
-    expect(await source.getPosts()).toHaveLength(2);
+    expect(await source.getPosts()).toHaveLength(3);
+  });
+
+  it("passes every post on without judging or logging it", () => {
+    const error = vi.spyOn(console, "error");
+    const warn = vi.spyOn(console, "warn");
+
+    const posts = normalizeAdmindoorResponse({
+      blogs: [
+        {},
+        { urlSlug: "bad-date", publishedAt: "18/02/2025", updatedAt: "later" },
+      ],
+    });
+
+    expect(posts.map((post) => post.slug)).toEqual(["", "bad-date"]);
+    expect(posts[1]).toMatchObject({ publishedAt: "18/02/2025", updatedAt: "later" });
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("rejects a payload without a blogs array", async () => {
@@ -113,8 +133,8 @@ describe("createAdmindoorSource fetching", () => {
     const [first, second] = await Promise.all([a.getPosts(), b.getPosts()]);
     await a.getPosts();
 
-    expect(first).toHaveLength(2);
-    expect(second).toHaveLength(2);
+    expect(first).toHaveLength(3);
+    expect(second).toHaveLength(3);
     expect(requests).toHaveLength(1);
   });
 
@@ -128,7 +148,7 @@ describe("createAdmindoorSource fetching", () => {
     ];
 
     expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
-      2,
+      3,
     );
   });
 
@@ -136,7 +156,7 @@ describe("createAdmindoorSource fetching", () => {
     replies = [{ status: 429, headers: { "retry-after": "0" } }];
 
     expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
-      2,
+      3,
     );
     expect(requests).toHaveLength(2);
   });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -71,6 +71,11 @@ function makeConfig(overrides: Partial<Parameters<typeof createBlogConfig>[0]> =
     ...overrides,
   });
 }
+
+beforeEach(() => {
+  // The fixture's invalid post is left out with a console error on every load.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -66,15 +66,16 @@ export async function fetchAdmindoorBlogContent(
   return payload;
 }
 
-/** Normalizes a blog API payload into posts, newest first. Invalid posts are left out. */
+/**
+ * Normalizes a blog API payload into posts, newest first. Posts that can't be
+ * published are left out, and logged, later by the data layer's validation
+ * layer (`validatePosts`).
+ */
 export function normalizeAdmindoorResponse(
   response: AdmindoorContentResponse,
 ): BlogPost[] {
   assertContentResponse(response);
-  const posts = (response.blogs ?? [])
-    .map((item) => normalizeAdmindoorPost(item))
-    .filter((post): post is BlogPost => post !== null);
-  return sortPostsByDate(posts);
+  return sortPostsByDate((response.blogs ?? []).map(normalizeAdmindoorPost));
 }
 
 /**

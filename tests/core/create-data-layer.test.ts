@@ -31,6 +31,7 @@ afterEach(() => {
 
 describe("createBlogDataLayer", () => {
   it("returns posts from the configured source", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const layer = createBlogDataLayer(
       configWith(createAdmindoorSource({ data: sampleResponse })),
     );
@@ -89,7 +90,8 @@ describe("createBlogDataLayer", () => {
     expect(await layer.getPostBySlug("%E0%A4%A")).toBeUndefined();
   });
 
-  it("leaves out unroutable, reserved and duplicate slugs with a warning", async () => {
+  it("leaves out posts that fail validation, logs each one and keeps going", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const layer = createBlogDataLayer(
       configWith(
@@ -97,9 +99,8 @@ describe("createBlogDataLayer", () => {
           post("good-post"),
           post("good-post", "Duplicate"),
           post("search"),
-          post("p"),
-          post("a/b"),
-          post(""),
+          { ...post("bad-date", "Bad Date"), publishedAt: "18/02/2025" },
+          { ...post("empty", "Empty"), content: "<p> </p>" },
           post("Mixed_Case"),
         ]),
       ),
@@ -109,11 +110,25 @@ describe("createBlogDataLayer", () => {
       "good-post",
       "Mixed_Case",
     ]);
-    const messages = warn.mock.calls.map(([message]) => String(message));
-    expect(messages).toHaveLength(6);
-    expect(messages.filter((message) => message.includes("Left out"))).toHaveLength(5);
-    expect(messages.find((message) => message.includes("Mixed_Case"))).toContain(
-      "Kept",
+    expect(error.mock.calls.map(([message]) => message)).toEqual([
+      '[admindoor-blog] Left out post "Duplicate" (slug "good-post"): an earlier post already uses this slug.',
+      '[admindoor-blog] Left out post "search" (slug "search"): a blog route already uses this slug.',
+      '[admindoor-blog] Left out post "Bad Date" (slug "bad-date"): its publish date "18/02/2025" isn\'t a valid date.',
+      '[admindoor-blog] Left out post "Empty" (slug "empty"): its body is empty.',
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('Kept post "Mixed_Case"');
+  });
+
+  it("leaves out the fixture's invalid Admindoor post", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const layer = createBlogDataLayer(
+      configWith(createAdmindoorSource({ data: sampleResponse })),
+    );
+
+    expect(await layer.getAllPosts()).toHaveLength(2);
+    expect(error).toHaveBeenCalledWith(
+      '[admindoor-blog] Left out post "Invalid Post" (slug ""): it has no slug; its body is empty; it has no publish date.',
     );
   });
 

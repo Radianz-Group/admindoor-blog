@@ -111,7 +111,7 @@ export const blogConfig = createBlogConfig({
 });
 ```
 
-The Admindoor adapter fetches **once per build** across all static-generation workers, retries 429/5xx, never makes pages dynamic, and fails the build on a missing project ID or a bad response (intended). Do **not** add `dynamic = "force-static"`, `revalidate`, a custom fetch-once cache or `.next/cache` clean-up in the build script for it. Posts with an unroutable, reserved (`p`, `search`) or duplicate slug are left out with a build warning.
+The Admindoor adapter fetches **once per build** across all static-generation workers, retries 429/5xx, never makes pages dynamic, and fails the build on a missing project ID or a bad response (intended). Do **not** add `dynamic = "force-static"`, `revalidate`, a custom fetch-once cache or `.next/cache` clean-up in the build script for it. Posts that fail validation (unusable, reserved or duplicate slug, no title or excerpt, empty body, missing or invalid publish date) are left out with a `console.error` naming the post, and the build carries on; fix them in Admindoor.
 
 **Routes.** `/blog` is listing page 1; `/blog/p/1` also renders page 1 with `/blog` as canonical. Never add a `/blog/p/1` → `/blog` redirect: browsers cached 1.x's permanent `/blog` → `/blog/p/1`, so it would loop. `dynamicParams` must be written as a literal in each file (Next.js rejects re-exported segment config):
 
