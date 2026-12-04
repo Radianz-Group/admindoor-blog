@@ -14,6 +14,12 @@ const demoLinks = [
       "TLDR, boxed Key Takeaways & FAQs (h2), table, BlogPosting JSON-LD, breadcrumbs; related cards use a long category badge (CSS ellipsis)",
   },
   {
+    href: "/blog/debt-advisory-refinancing-playbook",
+    label: "Edited post",
+    detail:
+      '"Last updated" date after the publish date (custom ui.updatedLabel), matching dateModified in the JSON-LD',
+  },
+  {
     href: "/blog/working-capital-before-fundraise",
     label: "No-image card",
     detail: "Short category badge sized to the label text (not full card width)",

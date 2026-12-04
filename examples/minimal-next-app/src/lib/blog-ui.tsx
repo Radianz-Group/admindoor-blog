@@ -6,6 +6,8 @@ import type { BlogListingUi, BlogPostUi } from "admindoor-blog/components";
  *
  * Fixture note: `structured-finance-outlook-2025` uses a long `primaryTopic` so listing
  * cards show CSS ellipsis; other posts use short topics for fit-content badges.
+ * `debt-advisory-refinancing-playbook` has an `updatedAt` two weeks after it was
+ * published, so its header shows the updated date.
  */
 const cardClassNames = {
   meta: "w-full",
@@ -40,6 +42,8 @@ export const listingUi: BlogListingUi = {
 export const postUi: BlogPostUi = {
   cardFooter: brandFooter,
   ctaLabel: "Read more",
+  // Shown before the updated date on edited posts. Default "Updated".
+  updatedLabel: "Last updated",
   classNames: {
     breadcrumbs: {
       item: "hover:text-(--blog-accent)",
@@ -50,6 +54,7 @@ export const postUi: BlogPostUi = {
     takeaways: {
       bullet: "bg-(--blog-accent)",
     },
+    updatedDate: "font-medium text-(--blog-accent)",
     card: cardClassNames,
   },
 };
