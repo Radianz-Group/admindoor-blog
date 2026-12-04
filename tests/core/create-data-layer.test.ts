@@ -4,6 +4,7 @@ import sampleResponse from "../fixtures/admindoor/sample-response.json";
 import { createAdmindoorSource } from "../../src/adapters/admindoor/create-source";
 import type { BlogConfig } from "../../src/core/config-schema";
 import { createBlogDataLayer } from "../../src/core/create-data-layer";
+import { clearClaimedReports } from "../../src/core/report-once";
 import type { BlogContentSource, BlogPost } from "../../src/core/types";
 
 function post(slug: string, title = slug): BlogPost {
@@ -27,6 +28,7 @@ function configWith(content: BlogContentSource): BlogConfig {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  clearClaimedReports();
 });
 
 describe("createBlogDataLayer", () => {
@@ -130,6 +132,17 @@ describe("createBlogDataLayer", () => {
     expect(error).toHaveBeenCalledWith(
       '[admindoor-blog] Left out post "Invalid Post" (slug ""): it has no slug; its body is empty; it has no publish date.',
     );
+  });
+
+  it("logs the same issues once, however many data layers load them", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const posts = [post("good"), post("good", "Duplicate")];
+
+    for (let i = 0; i < 3; i++) {
+      await createBlogDataLayer(configWith(countingSource(posts))).getAllPosts();
+    }
+
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it("uses the config locale for date formatting", () => {

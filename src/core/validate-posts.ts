@@ -1,4 +1,5 @@
 import { parsePostDate } from "./dates";
+import { claimOncePerBuild } from "./report-once";
 import type { BlogPost } from "./types";
 
 /** Lowercase letters and digits in hyphen-separated words, e.g. `my-first-post`. */
@@ -124,10 +125,18 @@ export function formatPostIssue(issue: PostIssue): string {
   return `[admindoor-blog] ${action} post ${JSON.stringify(issue.title)} (slug ${JSON.stringify(issue.slug)}): ${issue.reason}.`;
 }
 
-/** Logs left-out posts with `console.error` and kept-with-changes posts with `console.warn`. */
+/**
+ * Logs left-out posts with `console.error`, and posts kept with changes with
+ * `console.warn`. The same set of issues is logged once per `next build`,
+ * not once per build worker.
+ */
 export function reportPostIssues(issues: PostIssue[]): void {
-  for (const issue of issues) {
-    if (issue.dropped) console.error(formatPostIssue(issue));
-    else console.warn(formatPostIssue(issue));
-  }
+  if (!issues.length) return;
+  const lines = issues.map((issue) => formatPostIssue(issue));
+  if (!claimOncePerBuild(lines.join("\n"))) return;
+
+  issues.forEach((issue, index) => {
+    if (issue.dropped) console.error(lines[index]);
+    else console.warn(lines[index]);
+  });
 }

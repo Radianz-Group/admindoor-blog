@@ -149,7 +149,7 @@ The build carries on without those posts. Each message names the post and everyt
 [admindoor-blog] Left out post "My post" (slug "my-post"): its body is empty; its publish date "18/02/2025" isn't a valid date.
 ```
 
-A post is **kept**, with a `console.warn`, when its slug isn't lowercase letters, digits and hyphens (its URL is percent-encoded), or when its `updatedAt` isn't a valid date (the `updatedAt` is ignored). Next.js loads posts in each build worker, so the same message can appear several times in one build log.
+A post is **kept**, with a `console.warn`, when its slug isn't lowercase letters, digits and hyphens (its URL is percent-encoded), or when its `updatedAt` isn't a valid date (the `updatedAt` is ignored). Messages are printed once per `next build`, although Next.js loads posts in several worker processes: the first process to report a set of issues leaves a marker in `.next/cache/admindoor-blog`. On Node before 20.16, each process prints its own copy.
 
 Use ISO 8601 dates (`2024-06-15T00:00:00.000Z`): the same string goes into Open Graph, JSON-LD and the sitemap.
 

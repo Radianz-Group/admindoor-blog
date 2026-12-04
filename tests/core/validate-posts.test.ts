@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { clearClaimedReports } from "../../src/core/report-once";
 import type { BlogPost } from "../../src/core/types";
 import {
   formatPostIssue,
@@ -27,6 +28,7 @@ function reasonFor(overrides: Partial<BlogPost>, reserved: string[] = []): strin
 
 afterEach(() => {
   vi.restoreAllMocks();
+  clearClaimedReports();
 });
 
 describe("validatePosts", () => {
@@ -148,5 +150,18 @@ describe("reportPostIssues", () => {
     expect(formatPostIssue(kept)).toBe(
       '[admindoor-blog] Kept post "B" (slug "B"): something.',
     );
+  });
+});
+
+describe("reportPostIssues once per process", () => {
+  it("logs the same issues only once", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const issue = { slug: "a", title: "A", reason: "its body is empty", dropped: true };
+
+    reportPostIssues([issue]);
+    reportPostIssues([issue]);
+    reportPostIssues([{ ...issue, reason: "it has no title" }]);
+
+    expect(error).toHaveBeenCalledTimes(2);
   });
 });
