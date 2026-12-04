@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { getBlogBasePath, getBlogSearchPath } from "../next/paths";
 import type { BlogContentSource, BlogPost } from "./types";
 
 const siteSchema = z.object({
@@ -166,15 +167,25 @@ const validationSchema = z
   })
   .optional();
 
-export const blogConfigInputSchema = z.object({
-  site: siteSchema,
-  routes: routesSchema,
-  content: contentSchema,
-  listing: listingSchema,
-  search: searchSchema,
-  locale: z.string().optional(),
-  postPage: postPageSchema,
-  validation: validationSchema,
-});
+export const blogConfigInputSchema = z
+  .object({
+    site: siteSchema,
+    routes: routesSchema,
+    content: contentSchema,
+    listing: listingSchema,
+    search: searchSchema,
+    locale: z.string().optional(),
+    postPage: postPageSchema,
+    validation: validationSchema,
+  })
+  .refine(
+    ({ routes, search }) =>
+      !search?.enabled || getBlogSearchPath({ routes }) !== getBlogBasePath({ routes }),
+    {
+      message:
+        "routes.searchPath can't be the blog index path: the index and the search page need different URLs",
+      path: ["routes", "searchPath"],
+    },
+  );
 
 export type BlogConfig = z.infer<typeof blogConfigInputSchema>;

@@ -36,7 +36,8 @@ export function getBlogRedirects(config: BlogRedirectsConfig): BlogRedirectEntry
   const basePath = getBlogBasePath(config);
   const redirects: BlogRedirectEntry[] = [];
 
-  if (config.search?.enabled) {
+  // A search page at the blog index path would redirect to itself forever.
+  if (config.search?.enabled && getBlogSearchPath(config) !== basePath) {
     redirects.push({
       source: basePath,
       destination: getBlogSearchPath(config),

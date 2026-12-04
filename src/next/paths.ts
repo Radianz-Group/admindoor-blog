@@ -7,8 +7,18 @@ import {
   DEFAULT_SEARCH_QUERY_PARAM,
 } from "../constants";
 
-/** The parts of the config that URL helpers need; a full `BlogConfig` also fits. */
-export type BlogRoutesConfig = Pick<BlogConfig, "routes">;
+/**
+ * The parts of the config that URL helpers need; a full `BlogConfig` also
+ * fits. Spelled out rather than picked from `BlogConfig`, because the config
+ * schema uses these helpers to check `routes`.
+ */
+export interface BlogRoutesConfig {
+  routes?: {
+    basePath?: string;
+    listingPath?: string;
+    searchPath?: string;
+  };
+}
 
 function normalizePath(path: string, fallback: string): string {
   const trimmed = path.trim();

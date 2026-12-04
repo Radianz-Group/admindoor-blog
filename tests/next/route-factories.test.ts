@@ -66,6 +66,12 @@ describe("getBlogRedirects", () => {
     ]);
   });
 
+  it("adds no redirect when the search path is the blog index path", () => {
+    expect(
+      getBlogRedirects({ routes: { searchPath: "/blog/" }, search: { enabled: true } }),
+    ).toEqual([]);
+  });
+
   it("accepts just the route and search settings, for next.config", () => {
     expect(
       getBlogRedirects({ routes: { basePath: "/news" }, search: { enabled: true } }),
@@ -77,6 +83,24 @@ describe("getBlogRedirects", () => {
         has: [{ type: "query", key: "q" }],
       },
     ]);
+  });
+});
+
+describe("createBlogConfig routes", () => {
+  it("rejects a search path that is the blog index path when search is on", () => {
+    expect(() =>
+      createBlogConfig({
+        ...baseInput,
+        routes: { basePath: "/news", searchPath: "news/" },
+        search: { enabled: true },
+      }),
+    ).toThrow(/routes\.searchPath can't be the blog index path/);
+  });
+
+  it("allows it while search is off, since no search page exists", () => {
+    expect(() =>
+      createBlogConfig({ ...baseInput, routes: { searchPath: "/blog" } }),
+    ).not.toThrow();
   });
 });
 

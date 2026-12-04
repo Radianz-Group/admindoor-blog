@@ -43,7 +43,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - **No `dynamic` or `revalidate` needed in route files.** The adapter fetches with Node's `https` module rather than Next.js's patched `fetch`, so fetching posts no longer makes pages dynamic or writes to Next.js's data cache. Route files only need a literal `export const dynamicParams = false`; Next.js doesn't accept segment config from a factory.
 - **Bring your own data:** `createAdmindoorSource({ data })` takes a payload, or a function returning one, and only normalizes it. `fetchAdmindoorBlogContent` returns the raw payload with the same once-per-build cache, for sites that change posts before the package sees them. Also exported: `normalizeAdmindoorResponse`, `fetchAdmindoorJsonOnce`, `getAdmindoorBlogApiUrl` and `ADMINDOOR_ORIGIN`.
 - `createBlogIndexPage` route factory for the blog index.
-- `routes.searchPath` (default `{basePath}/search`), `getBlogSearchPath`, and `getReservedPostSlugs`.
+- `routes.searchPath` (default `{basePath}/search`), `getBlogSearchPath`, and `getReservedPostSlugs`. With search on, `createBlogConfig` rejects a `searchPath` equal to `basePath`, and `getBlogRedirects` adds no rule for it, since that rule would redirect to itself.
 - `getBlogRedirects` and the path helpers accept just the `routes` (and `search`) settings, so `next.config` doesn't have to import the whole blog config.
 - `BlogPagination` takes `firstPageHref`, the URL of page 1. Without it, page 1 is `/blog` with the default `basePath`, or `{basePath}/1` with a custom one.
 - `validation.onInvalidPost` (`"drop"` or `"fail"`, default `"drop"`) chooses whether posts that fail validation are left out or fail the build.
