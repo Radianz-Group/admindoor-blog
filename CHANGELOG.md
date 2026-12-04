@@ -25,8 +25,14 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - Blog page titles no longer show the site name twice when the site's root layout sets a title template (for example `%s | Site`). Every blog `<title>` is now returned as `{ absolute }`, so the root template isn't applied on top. Sites without a root template get the same titles as before.
 - A failed content load is no longer cached by the data layer. The next call tries again instead of failing until the server restarts.
 - `og:locale` is now in the Open Graph `language_TERRITORY` form (`en_IN`) instead of the BCP 47 form (`en-IN`). JSON-LD `inLanguage` is unchanged.
+- Underlined text in post content is no longer stripped (`<u>`, TipTap's `underline` mark).
+- `mailto:` and `tel:` links in post content keep their `href`. Before this, only `https:` links did, and the rest rendered as unclickable text. Plain `http:` links still lose their `href`.
+- Long post titles no longer overflow the generated OG card (posts without a cover image). Titles over 140 characters are shortened at a word boundary, and longer titles are drawn smaller.
+- An absolute `homeHref` (for example `https://www.example.com`) no longer produces a malformed breadcrumb URL in the post JSON-LD.
 
 ### Added
+
+- `createBlogPostOpengraphImage(config, { fonts })`: optional fonts for the generated OG card, as an array or a function that loads them. Without them, `next/og` downloads Noto fonts from Google Fonts for non-Latin titles while rendering. Exported types: `BlogOgImageFont`, `CreateBlogPostOpengraphImageOptions`.
 
 - **The Admindoor adapter fetches once per build.** `createAdmindoorSource({ projectId })` makes one request per `next build`, however many static-generation workers render pages, through a lock file in `.next/cache/admindoor-blog`. Each build fetches fresh, even when the host restores `.next/cache`. It retries `429`, `5xx` and network errors with backoff (honouring `Retry-After`), never caches a failure, and reuses the payload for 5 minutes in `next dev`. Sites no longer need their own fetch-once cache or a `build` script that clears `.next/cache`.
 - **No `dynamic` or `revalidate` needed in route files.** The adapter fetches with Node's `https` module rather than Next.js's patched `fetch`, so fetching posts no longer makes pages dynamic or writes to Next.js's data cache. Route files only need a literal `export const dynamicParams = false`; Next.js doesn't accept segment config from a factory.
@@ -44,6 +50,7 @@ These changes will be released as 2.0.0. The README's [Upgrading to 2.0](./READM
 - Upgraded runtime dependencies with known vulnerabilities: `sanitize-html` to 2.18.2 (XSS bypasses), `@tiptap/*` to 3.35.1 (`__proto__` attribute injection and ReDoS) and `zod` to 4. `happy-dom`, which `@tiptap/html` uses to render content on the server, is now a direct dependency at 21.0.4 or later (SSRF and code execution when parsing untrusted HTML). Before this it came in as an unpinned peer at 20.x.
 - The `sharp` peer dependency now requires 0.35.5 or later, which fixes libvips, libheif and librsvg vulnerabilities. `sharp` decodes remote cover images in the OG image route. If your site has an older `sharp`, upgrade it.
 - CI now runs `pnpm audit --prod`.
+- Protocol-relative links (`//other.example`) in post content lose their `href`. sanitize-html treated them as relative URLs, which let them past the https-only rule.
 
 ## [1.0.1] - 2026-12-01
 

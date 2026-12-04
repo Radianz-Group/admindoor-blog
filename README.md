@@ -211,6 +211,35 @@ export const generateStaticParams = createBlogPostPage(blogConfig).generateStati
 export default createBlogPostOpengraphImage(blogConfig);
 ```
 
+**Fonts for the generated card (optional).** A post without a cover image gets a generated card showing its title. By default `next/og` draws it in a built-in Latin font. For other scripts (Devanagari, Tamil, Arabic, CJK…) it downloads a Noto font from Google Fonts while rendering each card, and draws boxes if that download fails. To render offline, or in your own typeface, pass the fonts your titles need:
+
+```tsx
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export default createBlogPostOpengraphImage(blogConfig, {
+  // Loaded once, on the first card. Paths are relative to the project root.
+  fonts: async () => [
+    {
+      name: "Noto Sans",
+      data: await readFile(join(process.cwd(), "assets/fonts/NotoSans-Bold.ttf")),
+      weight: 700,
+      style: "normal",
+    },
+    {
+      name: "Noto Sans Devanagari",
+      data: await readFile(
+        join(process.cwd(), "assets/fonts/NotoSansDevanagari-Bold.ttf"),
+      ),
+      weight: 700,
+      style: "normal",
+    },
+  ],
+});
+```
+
+Supplied fonts replace the built-in one, so include a font for every script your titles use, Latin included. Only TTF, OTF and WOFF work (not WOFF2). Read the files from disk as above rather than importing them, so they stay out of the route's bundle, which Next.js limits to 500 KB. Long titles are shortened, and drawn smaller, to fit the card.
+
 **Search** (only with `search.enabled`) — `src/app/blog/search/page.tsx`; see [docs/search.md](./docs/search.md).
 
 **Why `dynamicParams` is in your file.** Next.js reads route segment config (`dynamicParams`, `dynamic`, `revalidate`) from the source file, and only accepts literal values, so a factory can't provide it. `dynamicParams = false` makes a page or slug that wasn't built at build time return 404 instead of rendering on demand. You don't need `dynamic` or `revalidate`.
@@ -316,7 +345,7 @@ images: {
 },
 ```
 
-Only `https://` image URLs are kept during TipTap sanitization.
+Post content keeps only `https://` image URLs. Links may be `https://`, `mailto:`, `tel:` or relative (`/page`, `#section`); `http://` and protocol-relative (`//host`) links lose their `href`.
 
 ### 6. Sitemap & robots
 
