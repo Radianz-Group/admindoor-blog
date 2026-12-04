@@ -106,7 +106,7 @@ The blog is a statically generated site first; Admindoor is one way to feed it. 
 
 A missing project ID, a non-OK response or a payload without a `blogs` array fails the build with a clear message, rather than deploying an empty blog.
 
-The publish date is `publishedAt`, or `createdAt` when `publishedAt` is missing or blank. An `updatedAt` at the same moment as the publish date isn't treated as a modification. Posts that can't be published are left out at build time, with a console message; see [Post validation](#post-validation) below.
+The publish date is `publishedAt`, or `createdAt` when `publishedAt` is missing or blank. An `updatedAt` at the same moment as the publish date isn't treated as a modification. When `updatedAt` falls on a later day than the publish date, the post page shows "Updated {date}" after the publish date, matching `dateModified` in the JSON-LD. Posts that can't be published are left out at build time, with a console message; see [Post validation](#post-validation) below.
 
 **Admindoor, with your own data.** Pass `data` to skip fetching: a payload, or a function that returns one. The package only normalizes it. To change posts before the package sees them, fetch with the same once-per-build cache and edit the payload:
 
@@ -609,7 +609,7 @@ import type { BlogPostUi } from "admindoor-blog/components";
 
 const postUi: BlogPostUi = {
   classNames: {
-    root?, title?, meta?, cover?,
+    root?, title?, meta?, cover?, date?, updatedDate?,
     breadcrumbs?: { root?, list?, item?, separator?, current? },
     tldr?: { root?, title?, body? },
     takeaways?: { root?, title?, box?, item?, bullet? },
@@ -619,6 +619,7 @@ const postUi: BlogPostUi = {
     card?: { /* same keys as listing card; applied to related posts */ },
   },
   renderCard?, cardFooter?, ctaLabel?,
+  updatedLabel?: string,               // default "Updated"
 };
 ```
 

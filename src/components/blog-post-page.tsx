@@ -2,7 +2,11 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { BlogConfig } from "admindoor-blog";
-import { formatPostDate, toDateTimeAttribute } from "admindoor-blog";
+import {
+  formatPostDate,
+  getDisplayUpdatedDate,
+  toDateTimeAttribute,
+} from "admindoor-blog";
 import type { BlogPost } from "admindoor-blog";
 import { DEFAULT_LISTING_TITLE, DEFAULT_LOCALE } from "admindoor-blog/constants";
 import {
@@ -43,6 +47,7 @@ export function BlogPostPage({
   const locale = config.locale ?? DEFAULT_LOCALE;
   const formattedDate = formatPostDate(post.publishedAt, locale);
   const publishedDateTime = toDateTimeAttribute(post.publishedAt);
+  const updated = getDisplayUpdatedDate(post.publishedAt, post.updatedAt, locale);
   const structuredData = buildBlogPostStructuredData(config, post, { homeHref });
   const blogHref = getListingPageUrl(config, 1);
   const shareUrl = getPostShareUrl(config, post);
@@ -149,6 +154,25 @@ export function BlogPostPage({
                 >
                   {formattedDate}
                 </time>
+                {updated ? (
+                  <>
+                    <span
+                      className="hidden text-xs text-(--blog-muted-fg) @[28rem]:inline"
+                      aria-hidden
+                    >
+                      ·
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-xs whitespace-nowrap text-(--blog-muted-fg)",
+                        classNames?.updatedDate,
+                      )}
+                    >
+                      {ui?.updatedLabel ?? "Updated"}{" "}
+                      <time dateTime={updated.dateTime}>{updated.date}</time>
+                    </span>
+                  </>
+                ) : null}
               </div>
             </div>
             {shareEnabled ? (

@@ -160,6 +160,33 @@ describe("route factories", () => {
     );
   });
 
+  it("shows the updated date beside the publish date on an edited post", async () => {
+    const html = renderToStaticMarkup(
+      await createBlogPostPage(makeConfig()).default({
+        params: Promise.resolve({ slug: "first-post" }),
+      }),
+    );
+
+    expect(html).toMatch(
+      /Updated <time dateTime="2024-02-01T00:00:00.000Z">1 February 2024<\/time>/,
+    );
+  });
+
+  it("uses a custom updated label, and shows none on a post never edited", async () => {
+    const page = createBlogPostPage(makeConfig(), {
+      ui: { updatedLabel: "Last updated" },
+    });
+    const edited = renderToStaticMarkup(
+      await page.default({ params: Promise.resolve({ slug: "first-post" }) }),
+    );
+    const unedited = renderToStaticMarkup(
+      await page.default({ params: Promise.resolve({ slug: "second-post" }) }),
+    );
+
+    expect(edited).toContain("Last updated <time");
+    expect(unedited).not.toContain("updated <time");
+  });
+
   it("links pagination page 1 to the blog index", async () => {
     const config = makeConfig({ listing: { title: "Blog", postsPerPage: 1 } });
     const html = renderToStaticMarkup(

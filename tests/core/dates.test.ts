@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatPostDate,
+  getDisplayUpdatedDate,
   isValidPostDate,
   parsePostDate,
   toDateTimeAttribute,
@@ -35,6 +36,39 @@ describe("parsePostDate / isValidPostDate", () => {
     ]) {
       expect(parsePostDate(value)).toBeUndefined();
       expect(isValidPostDate(value)).toBe(false);
+    }
+  });
+});
+
+describe("getDisplayUpdatedDate", () => {
+  it("returns the updated date when it's on a later day", () => {
+    expect(
+      getDisplayUpdatedDate("2024-01-15T12:00:00.000Z", "2024-02-01T12:00:00.000Z"),
+    ).toEqual({ date: "1 February 2024", dateTime: "2024-02-01T12:00:00.000Z" });
+  });
+
+  it("formats with the given locale", () => {
+    expect(
+      getDisplayUpdatedDate(
+        "2024-01-15T12:00:00.000Z",
+        "2024-02-01T12:00:00.000Z",
+        "en-US",
+      )?.date,
+    ).toBe("February 1, 2024");
+  });
+
+  it("shows nothing when there's no later day to show", () => {
+    // Noon UTC: the same calendar day from UTC-12 to UTC+11.
+    const published = "2024-01-15T12:00:00.000Z";
+    for (const updatedAt of [
+      undefined,
+      "",
+      "not a date",
+      published,
+      "2024-01-15T13:00:00.000Z", // same day as shown
+      "2024-01-10T12:00:00.000Z", // before the publish date
+    ]) {
+      expect(getDisplayUpdatedDate(published, updatedAt)).toBeUndefined();
     }
   });
 });

@@ -26,6 +26,7 @@ export { createBlogConfig, type BlogConfigInput } from "./next/create-blog-confi
 export { createBlogDataLayer } from "./core/create-data-layer";
 export {
   formatPostDate,
+  getDisplayUpdatedDate,
   isValidPostDate,
   parsePostDate,
   toDateTimeAttribute,

@@ -75,6 +75,8 @@ export type BlogPostPageClassNames = {
   avatar?: string;
   authorName?: string;
   date?: string;
+  /** The "Updated …" text shown after the publish date when a post was edited. */
+  updatedDate?: string;
   cover?: string;
   breadcrumbs?: BlogPostBreadcrumbsClassNames;
   tldr?: BlogPostTldrClassNames;
@@ -123,4 +125,6 @@ export interface BlogPostUi {
   renderCard?: (article: BlogArticleCardData) => ReactNode;
   cardFooter?: ReactNode;
   ctaLabel?: string;
+  /** Text before the updated date in the post header. Default `"Updated"`. */
+  updatedLabel?: string;
 }
