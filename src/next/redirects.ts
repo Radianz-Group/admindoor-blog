@@ -1,6 +1,6 @@
 import type { BlogConfig } from "../core/config-schema";
 import { DEFAULT_SEARCH_QUERY_PARAM } from "../constants";
-import { getBlogBasePath, getBlogSearchPath, getListingBasePath } from "./paths";
+import { getBlogBasePath, getBlogSearchPath } from "./paths";
 
 type RouteCondition = {
   type: "query";
@@ -23,19 +23,18 @@ export type BlogRedirectsConfig = Pick<BlogConfig, "routes" | "search">;
  * Redirects for `next.config` `redirects()`. With `output: "export"` Next.js
  * doesn't run them; add the same rules to your host (for example `vercel.json`).
  *
- * - `/blog/p/1` → `/blog`: page 1 lives at the blog index.
  * - `/blog?q=…` → `/blog/search?q=…` when search is on, for links to the
  *   search URL used before 2.0. The query string is kept.
+ *
+ * There is deliberately no `/blog/p/1` → `/blog` rule yet. 1.x sent a
+ * permanent `/blog` → `/blog/p/1` redirect, which browsers cache with no
+ * expiry; redirecting back would loop for returning visitors, and a redeploy
+ * can't clear their caches. `/blog/p/1` renders page 1 with `/blog` as its
+ * canonical URL instead. A later release adds the rule.
  */
 export function getBlogRedirects(config: BlogRedirectsConfig): BlogRedirectEntry[] {
   const basePath = getBlogBasePath(config);
-  const redirects: BlogRedirectEntry[] = [
-    {
-      source: `${getListingBasePath(config)}/1`,
-      destination: basePath,
-      permanent: true,
-    },
-  ];
+  const redirects: BlogRedirectEntry[] = [];
 
   if (config.search?.enabled) {
     redirects.push({

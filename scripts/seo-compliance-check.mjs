@@ -8,6 +8,8 @@ import { writeFileSync } from "node:fs";
 const BASE = process.env.SEO_BASE_URL ?? "http://localhost:3010";
 
 const PAGES = [
+  { id: "listing-index", path: "/blog", kind: "listing" },
+  // Renders page 1 (no redirect yet); canonical should be /blog.
   { id: "listing-p1", path: "/blog/p/1", kind: "listing" },
   { id: "listing-p2", path: "/blog/p/2", kind: "listing" },
   {

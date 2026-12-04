@@ -27,21 +27,6 @@ export function parsePageNumber(page: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-/**
- * Listing page numbers are 1-based (page 1 is the blog index), while the
- * `/blog/p/[page]` param counts the pages after it: `/blog/p/1` is page 2.
- * Returns the page for a param, or null when the param isn't canonical.
- */
-export function getListingPageFromParam(param: string): number | null {
-  const offset = parsePageNumber(param);
-  return offset === null ? null : offset + 1;
-}
-
-/** The `/blog/p/[page]` param for a listing page (2 and up): page 2 → `"1"`. */
-export function getListingParamForPage(page: number): string {
-  return String(page - 1);
-}
-
 export function isValidPage(page: number, totalPages: number): boolean {
   return page >= 1 && page <= totalPages;
 }

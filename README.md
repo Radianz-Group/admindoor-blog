@@ -146,7 +146,7 @@ content: {
 | OG / Twitter images  | `src/app/blog/[slug]/opengraph-image.tsx`, `twitter-image.tsx` | `createBlogPostOpengraphImage` |
 | `/blog/search?q=…`   | `src/app/blog/search/page.tsx` (search only)                   | `createBlogSearchPage`         |
 
-`/blog` is listing page 1. `/blog/p/1` permanently redirects to it, and pagination links page 1 to `/blog`.
+`/blog` is listing page 1, and pagination links page 1 to `/blog`. `/blog/p/1` also renders page 1, with its canonical URL set to `/blog`. It deliberately doesn't redirect yet: 1.x permanently redirected `/blog` to `/blog/p/1`, and browsers cache that redirect indefinitely; a redirect back would send returning visitors into a redirect loop that a redeploy can't fix. Don't add a `/blog/p/1` → `/blog` redirect yourself; a later release will add it once the cached redirects have aged out.
 
 **Blog index** — `src/app/blog/page.tsx`:
 
@@ -160,7 +160,7 @@ export const generateMetadata = indexPage.generateMetadata;
 export default indexPage.default;
 ```
 
-**Listing pages 2 and up** — `src/app/blog/p/[page]/page.tsx`:
+**Listing pages** — `src/app/blog/p/[page]/page.tsx`:
 
 ```tsx
 import { createBlogListingPage } from "admindoor-blog/next";
@@ -295,10 +295,7 @@ export default {
 };
 ```
 
-`getBlogRedirects` returns:
-
-- `/blog/p/1` → `/blog` (308).
-- With search on: `/blog?q=…` → `/blog/search?q=…` (308), for links to the search URL used before 2.0. The query string is kept.
+`getBlogRedirects` returns, with search on, `/blog?q=…` → `/blog/search?q=…` (308), for links to the search URL used before 2.0. The query string is kept. With search off it returns no rules. There is no `/blog/p/1` → `/blog` rule yet (see [Route files](#2-route-files)).
 
 It only reads `routes` and `search`, so you can pass those alone (`getBlogRedirects({ routes, search })`) if importing the whole config into `next.config.ts` is awkward.
 
@@ -392,7 +389,6 @@ This doesn't restrict scripts. A `script-src` policy depends on what else your s
   ```json
   {
     "redirects": [
-      { "source": "/blog/p/1", "destination": "/blog", "permanent": true },
       {
         "source": "/blog",
         "has": [{ "type": "query", "key": "q" }],
@@ -403,7 +399,7 @@ This doesn't restrict scripts. A `script-src` policy depends on what else your s
   }
   ```
 
-  Without the first rule, `/blog/p/1` still redirects in the browser, and its canonical URL is `/blog`.
+  Delete any `/blog` → `/blog/p/1` rule left from 1.x, and don't add a `/blog/p/1` → `/blog` rule yet.
 
 - `sitemap.ts` and `robots.ts` need `export const dynamic = "force-static"`.
 - Set `images: { unoptimized: true }`, as with any exported Next.js site.
@@ -418,9 +414,9 @@ This doesn't restrict scripts. A `script-src` policy depends on what else your s
 2. **Routes.**
    - `src/app/blog/page.tsx` was the search page; it's now the blog index (`createBlogIndexPage`).
    - Move the search page to `src/app/blog/search/page.tsx`.
-   - Keep `src/app/blog/p/[page]/page.tsx`; page 1 now redirects to `/blog`.
+   - Keep `src/app/blog/p/[page]/page.tsx`. `/blog/p/1` keeps rendering page 1, with `/blog` as its canonical URL.
 3. **Route segment config.** Remove `dynamic = "force-static"` and `revalidate = false` from blog routes, and the `.next/cache` clean-up from your build script, if you added them for the package. Add `export const dynamicParams = false` to the listing, post and image routes, and `generateStaticParams` to the image routes (see [Route files](#2-route-files)).
-4. **Redirects.** Keep `getBlogRedirects` in `next.config.ts`; it now returns the `/blog/p/1` → `/blog` and old-search-URL rules. With `output: "export"`, update `vercel.json` (see above).
+4. **Redirects.** Keep `getBlogRedirects` in `next.config.ts`; it no longer sends `/blog` to `/blog/p/1`, and with search on it sends old `/blog?q=` links to `/blog/search`. With `output: "export"`, delete the old `/blog` → `/blog/p/1` rule from `vercel.json` and add the search rule (see above). Don't redirect `/blog/p/1` to `/blog` yet: browsers that cached 1.x's permanent `/blog` → `/blog/p/1` redirect would loop.
 5. **Your own links.** Links to `/blog/p/1` should point at `/blog`, and links to `/blog?q=` at `/blog/search?q=`. `getListingPageUrl(config, 1)` and `getBlogSearchUrl` already return the new URLs.
 6. **Components, if you render them directly.** `BlogSearchInput` and `BlogSearchExperience` take `searchPath` instead of `basePath`. `BlogPagination` takes `firstPageHref` for page 1.
 

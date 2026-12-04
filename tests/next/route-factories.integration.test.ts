@@ -94,12 +94,17 @@ describe("route factories", () => {
     expect(params).toEqual([{ page: "1" }]);
   });
 
-  it("permanently redirects /blog/p/1 to the blog index", async () => {
+  // No redirect: 1.x cached a permanent /blog → /blog/p/1 in browsers, so
+  // redirecting back would loop. Page 1 renders, canonical to /blog.
+  it("renders page 1 at /blog/p/1 with /blog as canonical, without redirecting", async () => {
     const listing = createBlogListingPage(makeConfig());
+    const params = Promise.resolve({ page: "1" });
 
-    await expect(
-      listing.default({ params: Promise.resolve({ page: "1" }) }),
-    ).rejects.toThrow("NEXT_PERMANENT_REDIRECT:/blog");
+    const html = renderToStaticMarkup(await listing.default({ params }));
+    const metadata = await listing.generateMetadata({ params });
+
+    expect(html).toContain("First Post");
+    expect(metadata).toMatchObject({ alternates: { canonical: "/blog" } });
   });
 
   it("returns 404 for non-canonical and out-of-range page params", async () => {
@@ -136,6 +141,26 @@ describe("route factories", () => {
 
     expect(html).toContain('href="/blog"');
     expect(html).not.toContain('href="/blog/p/1"');
+  });
+
+  it("links pagination pages 2 and up to /blog/p/{page}, including Next and the last page", async () => {
+    const config = makeConfig({ listing: { title: "Blog", postsPerPage: 1 } });
+    const html = renderToStaticMarkup(await createBlogIndexPage(config).default());
+
+    expect(html).toMatch(/<a href="\/blog\/p\/2"[^>]*aria-label="Next page"/);
+    // Page "2" is also the last page here.
+    expect(html).toMatch(/<a href="\/blog\/p\/2"[^>]*>2<\/a>/);
+    expect(html).not.toContain('href="/blog/p/1"');
+
+    // Newest first, so page 2 holds the older post.
+    const page2 = createBlogListingPage(config);
+    const params = Promise.resolve({ page: "2" });
+    const page2Html = renderToStaticMarkup(await page2.default({ params }));
+    expect(page2Html).toContain("First Post");
+    expect(page2Html).toContain('"url":"https://www.example.com/blog/p/2"');
+    expect(await page2.generateMetadata({ params })).toMatchObject({
+      alternates: { canonical: "/blog/p/2", prev: "/blog" },
+    });
   });
 
   it("generates post static params from the source's slugs", async () => {

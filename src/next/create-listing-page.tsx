@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { BlogListingPage } from "../components/blog-listing-page";
 import { DEFAULT_POSTS_PER_PAGE } from "../constants";
@@ -14,7 +14,6 @@ import {
 } from "../core/pagination";
 import { formatPageTitle } from "../seo/helpers";
 import { buildListingMetadata } from "../seo/listing-metadata";
-import { getListingPageUrl } from "./paths";
 
 interface BlogListingPageParams {
   params: Promise<{
@@ -81,10 +80,16 @@ export function createBlogIndexPage(
 }
 
 /**
- * Listing pages 2 and up, `app/blog/p/[page]/page.tsx`. Page 1 lives at the
- * blog index, so `/blog/p/1` permanently redirects there. It stays in
- * `generateStaticParams` so the list is never empty (static export and
- * Cache Components reject an empty list) and old links keep working.
+ * Listing pages, `app/blog/p/[page]/page.tsx`. Page 1's main URL is the blog
+ * index (`/blog`), but `/blog/p/1` still renders page 1, with its canonical
+ * URL pointing to `/blog`. It does not redirect: 1.x permanently redirected
+ * `/blog` to `/blog/p/1`, browsers cache that redirect with no expiry, and a
+ * redirect back would send returning visitors into a loop. A later release
+ * adds the `/blog/p/1` → `/blog` redirect once those cached redirects have
+ * aged out.
+ *
+ * `/blog/p/1` also keeps `generateStaticParams` from returning an empty list,
+ * which static export and Cache Components reject.
  */
 export function createBlogListingPage(
   config: BlogConfig,
@@ -122,10 +127,8 @@ export function createBlogListingPage(
         notFound();
       }
 
-      if (page === 1) {
-        permanentRedirect(getListingPageUrl(config, 1));
-      }
-
+      // Page 1 renders here too (canonical: the blog index). No redirect yet;
+      // see the comment on createBlogListingPage.
       return listing.render(page);
     },
   };

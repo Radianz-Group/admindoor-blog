@@ -45,8 +45,6 @@ export {
   truncateSearchQuery,
 } from "./core/search-query";
 export {
-  getListingPageFromParam,
-  getListingParamForPage,
   getPageNumbers,
   getPostsForPage,
   getTotalPages,

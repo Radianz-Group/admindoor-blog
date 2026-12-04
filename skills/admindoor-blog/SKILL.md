@@ -113,7 +113,7 @@ export const blogConfig = createBlogConfig({
 
 The Admindoor adapter fetches **once per build** across all static-generation workers, retries 429/5xx, never makes pages dynamic, and fails the build on a missing project ID or a bad response (intended). Do **not** add `dynamic = "force-static"`, `revalidate`, a custom fetch-once cache or `.next/cache` clean-up in the build script for it. Posts with an unroutable, reserved (`p`, `search`) or duplicate slug are left out with a build warning.
 
-**Routes.** `/blog` is listing page 1; `/blog/p/1` redirects to it. `dynamicParams` must be written as a literal in each file (Next.js rejects re-exported segment config):
+**Routes.** `/blog` is listing page 1; `/blog/p/1` also renders page 1 with `/blog` as canonical. Never add a `/blog/p/1` → `/blog` redirect: browsers cached 1.x's permanent `/blog` → `/blog/p/1`, so it would loop. `dynamicParams` must be written as a literal in each file (Next.js rejects re-exported segment config):
 
 ```tsx
 // src/app/blog/page.tsx — blog index (listing page 1)
@@ -126,7 +126,7 @@ export default indexPage.default;
 ```
 
 ```tsx
-// src/app/blog/p/[page]/page.tsx — pages 2+ (page 1 redirects to /blog)
+// src/app/blog/p/[page]/page.tsx — pages 2+ (/blog/p/1 renders page 1, canonical /blog)
 import { createBlogListingPage } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 const listingPage = createBlogListingPage(blogConfig /*, { ui: listingUi } */);
@@ -213,7 +213,7 @@ export default {
     ],
   },
   async redirects() {
-    return getBlogRedirects(blogConfig); // /blog/p/1 -> /blog; with search, /blog?q= -> /blog/search?q=
+    return getBlogRedirects(blogConfig); // with search: /blog?q= -> /blog/search?q=
   },
   // async headers() — add the security headers from the README (nosniff, Referrer-Policy,
   // frame-ancestors, HSTS, …) unless the host already sets them.
@@ -271,7 +271,7 @@ export default async function sitemap() {
 1. Config: replace `content: { type: "admindoor", apiUrl }` with `createAdmindoorSource({ projectId })` (or `{ apiUrl }`) from `admindoor-blog/adapters/admindoor`, and import `createBlogConfig` from `admindoor-blog`. If the host built its own fetch-once/build cache for blog posts, delete it; if it edits posts before the package sees them (e.g. a content repair step), keep that and pass the result as `createAdmindoorSource({ data: async () => edit(await fetchAdmindoorBlogContent({ projectId })) })`.
 2. Routes: the old `app/blog/page.tsx` (search) becomes the blog index with `createBlogIndexPage`; move search to `app/blog/search/page.tsx`. Keep `app/blog/p/[page]`.
 3. Segment config: remove `dynamic = "force-static"` / `revalidate` from blog routes and the `.next/cache` clean-up from the `build` script if they were only for the package. Add `export const dynamicParams = false` to listing, post and image routes, and `generateStaticParams` to both image routes; `twitter-image.tsx` becomes a full file, not a re-export.
-4. Redirects: keep `getBlogRedirects`; for `output: "export"` hosts, replace the old `/blog` → `/blog/p/1` rule in `vercel.json` with the new rules from the README.
+4. Redirects: keep `getBlogRedirects`; for `output: "export"` hosts, delete the old `/blog` → `/blog/p/1` rule from `vercel.json` and add the search rule from the README. Do not add `/blog/p/1` → `/blog`.
 5. Host links to `/blog/p/1` → `/blog`, and `/blog?q=` → `/blog/search?q=`. Custom breadcrumbs built with `getListingPageUrl(config, 1)` update themselves.
 6. Direct component use: `BlogSearchInput`/`BlogSearchExperience` take `searchPath` instead of `basePath`; `BlogPagination` takes `firstPageHref`.
 
@@ -351,7 +351,7 @@ Chrome is driven by `--blog-*` variables on `:root`/`.blog-root` (accent, surfac
 1. `pnpm install` succeeds with the pinned version.
 2. Typecheck and `pnpm build` pass (watch static-generation timeouts; raise `staticPageGenerationTimeout` if needed).
 3. Build output: blog routes and `/blog/[slug]/opengraph-image` are static (`○`/`●`, not `ƒ`), and the log shows a single `[admindoor-blog] Fetched …` line.
-4. Server: `/blog` renders page 1; `/blog/p/1` → `/blog`; `/blog/p/01` and an unknown slug return 404; a post page renders; the **Share** button opens the dialog and links point at `site.url`-based URLs; `/blog/{slug}/opengraph-image` returns an image.
+4. Server: `/blog` renders page 1; `/blog/p/1` renders page 1 with canonical `/blog` (no redirect); `/blog/p/01` and an unknown slug return 404; a post page renders; the **Share** button opens the dialog and links point at `site.url`-based URLs; `/blog/{slug}/opengraph-image` returns an image.
 5. If search enabled: `/blog/search?q=…` returns results, and `/blog?q=…` redirects there.
 6. Check the post page at ~320px, ~480px and desktop widths (byline/share row stays on one line).
 7. View source: Organization + WebSite JSON-LD in the layout, Article JSON-LD on a post.

@@ -1,4 +1,4 @@
-import { getListingParamForPage, getPageNumbers } from "admindoor-blog";
+import { getPageNumbers } from "admindoor-blog";
 import {
   DEFAULT_BLOG_BASE_PATH,
   DEFAULT_BLOG_LISTING_PATH,
@@ -13,7 +13,7 @@ import type { BlogPaginationClassNames } from "./ui-types";
 export interface BlogPaginationProps {
   currentPage: number;
   totalPages: number;
-  /** Prefix for the pages after the index, e.g. `/blog/p`. Page 2 is `{basePath}/1`. */
+  /** Prefix for listing pages 2 and up, e.g. `/blog/p`. Page 2 is `{basePath}/2`. */
   basePath?: string;
   /** URL of page 1, the blog index. Default `/blog`. */
   firstPageHref?: string;
@@ -34,9 +34,10 @@ export function BlogPagination({
   const pageNumbers = getPageNumbers(currentPage, totalPages);
   const previousPage = currentPage > 1 ? currentPage - 1 : null;
   const nextPage = currentPage < totalPages ? currentPage + 1 : null;
-  // Labels stay 1-based for readers; only the URLs are offset.
+  // Page 1 is the blog index; page n (n ≥ 2) is `{basePath}/n`, matching
+  // getListingPageUrl, the listing route and the canonical URLs.
   const pageHref = (page: number) =>
-    page === 1 ? firstPageHref : `${basePath}/${getListingParamForPage(page)}`;
+    page === 1 ? firstPageHref : `${basePath}/${page}`;
 
   return (
     <nav

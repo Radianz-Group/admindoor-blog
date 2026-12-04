@@ -34,21 +34,20 @@ describe("createBlogConfig", () => {
 });
 
 describe("getBlogRedirects", () => {
-  it("redirects listing page 1 to the blog index", () => {
-    expect(getBlogRedirects(createBlogConfig(baseInput))).toEqual([
-      { source: "/blog/p/1", destination: "/blog", permanent: true },
-    ]);
-  });
+  // 1.x permanently redirected /blog → /blog/p/1 and browsers cache that
+  // forever, so a /blog/p/1 → /blog rule would loop for returning visitors.
+  it("does not redirect listing page 1 to the blog index", () => {
+    expect(getBlogRedirects(createBlogConfig(baseInput))).toEqual([]);
 
-  it("respects custom route paths", () => {
     const config = createBlogConfig({
       ...baseInput,
       routes: { basePath: "/articles", listingPath: "/articles/page" },
+      search: { enabled: true },
     });
-
-    expect(getBlogRedirects(config)).toEqual([
-      { source: "/articles/page/1", destination: "/articles", permanent: true },
-    ]);
+    for (const rule of getBlogRedirects(config)) {
+      expect(rule.source).not.toBe("/articles/page/1");
+      expect(rule.destination).not.toBe("/articles/page/1");
+    }
   });
 
   it("sends old /blog?q= search links to the search page when search is on", () => {
@@ -58,7 +57,6 @@ describe("getBlogRedirects", () => {
     });
 
     expect(getBlogRedirects(config)).toEqual([
-      { source: "/blog/p/1", destination: "/blog", permanent: true },
       {
         source: "/blog",
         destination: "/blog/search",
@@ -69,8 +67,15 @@ describe("getBlogRedirects", () => {
   });
 
   it("accepts just the route and search settings, for next.config", () => {
-    expect(getBlogRedirects({ routes: { basePath: "/news" } })).toEqual([
-      { source: "/blog/p/1", destination: "/news", permanent: true },
+    expect(
+      getBlogRedirects({ routes: { basePath: "/news" }, search: { enabled: true } }),
+    ).toEqual([
+      {
+        source: "/news",
+        destination: "/news/search",
+        permanent: true,
+        has: [{ type: "query", key: "q" }],
+      },
     ]);
   });
 });
