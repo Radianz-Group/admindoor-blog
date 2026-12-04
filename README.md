@@ -138,7 +138,7 @@ content: {
 
 Posts from every content source go through one validation layer at build time (`validatePosts`). A post is **left out**, and logged with `console.error`, when:
 
-- its slug is empty, starts or ends with whitespace, is `.` or `..`, contains `/`, `\`, `?` or `#`, or is taken by a blog route (`p` and `search` with the default routes);
+- its slug is empty, starts or ends with whitespace, is `.` or `..`, contains `/`, `\`, `?` or `#`, or is taken by a blog route (`p` with the default routes, and `search` when search is on);
 - an earlier post already uses its slug (the first valid one is kept);
 - it has no title or excerpt;
 - its body is empty (no text and no media);

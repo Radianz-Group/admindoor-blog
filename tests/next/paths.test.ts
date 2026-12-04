@@ -69,13 +69,19 @@ describe("path helpers", () => {
   });
 
   it("reserves slugs that blog routes use under the base path", () => {
-    expect(getReservedPostSlugs(baseConfig).sort()).toEqual(["p", "search"]);
+    const withSearch: BlogConfig = { ...baseConfig, search: { enabled: true } };
+
+    expect(getReservedPostSlugs(withSearch).sort()).toEqual(["p", "search"]);
     expect(
       getReservedPostSlugs({
-        ...baseConfig,
+        ...withSearch,
         routes: { listingPath: "/archive", searchPath: "/blog/find/all" },
       }),
     ).toEqual(["find"]);
+  });
+
+  it("leaves the search slug free when search is off", () => {
+    expect(getReservedPostSlugs(baseConfig)).toEqual(["p"]);
   });
 });
 

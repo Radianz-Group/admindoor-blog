@@ -100,7 +100,7 @@ describe("createBlogDataLayer", () => {
         countingSource([
           post("good-post"),
           post("good-post", "Duplicate"),
-          post("search"),
+          post("p"),
           { ...post("bad-date", "Bad Date"), publishedAt: "18/02/2025" },
           { ...post("empty", "Empty"), content: "<p> </p>" },
           post("Mixed_Case"),
@@ -114,7 +114,7 @@ describe("createBlogDataLayer", () => {
     ]);
     expect(error.mock.calls.map(([message]) => message)).toEqual([
       '[admindoor-blog] Left out post "Duplicate" (slug "good-post"): an earlier post already uses this slug.',
-      '[admindoor-blog] Left out post "search" (slug "search"): a blog route already uses this slug.',
+      '[admindoor-blog] Left out post "p" (slug "p"): a blog route already uses this slug.',
       '[admindoor-blog] Left out post "Bad Date" (slug "bad-date"): its publish date "18/02/2025" isn\'t a valid date.',
       '[admindoor-blog] Left out post "Empty" (slug "empty"): its body is empty.',
     ]);

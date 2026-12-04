@@ -61,14 +61,18 @@ export function getBlogSearchUrl(
 }
 
 /**
- * Slugs a post can't use because a blog route already owns that path, such as
- * `p` (listing pages) and `search` with the default routes.
+ * Slugs a post can't use because a blog route already owns that path: `p`
+ * (listing pages), and `search` when search is on, with the default routes.
  */
-export function getReservedPostSlugs(config: BlogRoutesConfig): string[] {
+export function getReservedPostSlugs(
+  config: BlogRoutesConfig & Partial<Pick<BlogConfig, "search">>,
+): string[] {
   const basePrefix = `${getBlogBasePath(config)}/`;
   const reserved = new Set<string>();
+  const routePaths = [getListingBasePath(config)];
+  if (config.search?.enabled) routePaths.push(getBlogSearchPath(config));
 
-  for (const path of [getListingBasePath(config), getBlogSearchPath(config)]) {
+  for (const path of routePaths) {
     if (!path.startsWith(basePrefix)) continue;
     const [segment] = path.slice(basePrefix.length).split("/");
     if (segment) reserved.add(segment);
