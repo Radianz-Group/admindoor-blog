@@ -20,10 +20,6 @@ export interface AdmindoorFetchOptions {
    * fetches without a disk cache.
    */
   cacheDir?: string;
-  /** How long `next dev` reuses a payload. Default 5 minutes. */
-  devCacheMaxAgeMs?: number;
-  /** How long a running server (`next start`) reuses a payload in memory. Default 5 minutes. */
-  runtimeCacheMaxAgeMs?: number;
   /** Attempts per fetch, counting the first. 429, 5xx and network errors are retried. Default 8. */
   maxAttempts?: number;
   /** Timeout per attempt, in ms. Default 60 seconds. */
@@ -32,18 +28,17 @@ export interface AdmindoorFetchOptions {
 
 type Mode = "build" | "dev" | "runtime";
 
-const DEFAULT_DEV_MAX_AGE_MS = 5 * 60_000;
-const DEFAULT_RUNTIME_MAX_AGE_MS = 5 * 60_000;
 const DEFAULT_MAX_ATTEMPTS = 8;
 const DEFAULT_TIMEOUT_MS = 60_000;
-/** Build cache age limit when the build can't be identified (see getBuildScope). */
-const UNSCOPED_BUILD_MAX_AGE_MS = 30 * 60_000;
+/** Cache age limit when the run can't be identified (see getRunScope). */
+const UNSCOPED_MAX_AGE_MS = 30 * 60_000;
 /** How long a worker waits for another worker's fetch, which may be backing off on 429s. */
 const LOCK_WAIT_MS = 15 * 60_000;
 const LOCK_POLL_MS = 200;
 const MAX_BACKOFF_MS = 60_000;
 
-const memo = new Map<string, { promise: Promise<unknown>; storedAt: number }>();
+/** Validated payload text per URL, for the life of the process. */
+const memo = new Map<string, Promise<string>>();
 
 function getMode(): Mode {
   if (process.env.NEXT_PHASE === "phase-production-build") return "build";
@@ -52,15 +47,17 @@ function getMode(): Mode {
 }
 
 /**
- * Identifies the current `next build`. Static generation runs in several
- * worker processes; they all inherit the build's start time, which differs
- * between builds. So workers share one payload, and a payload cached by an
- * earlier build (Vercel restores `.next/cache`) is never reused.
+ * Identifies the current `next build` or `next dev` run. The `next` CLI
+ * records its start time, and every process it starts (static-generation
+ * workers, the dev server) inherits it. So the processes of one run share one
+ * payload, and a payload cached by an earlier run (Vercel restores
+ * `.next/cache`) is never reused: each build and each `next dev` start
+ * fetches fresh.
  */
-function getBuildScope(): { scope: string; maxAgeMs?: number } {
+function getRunScope(mode: "build" | "dev"): { scope: string; maxAgeMs?: number } {
   const startTime = process.env.NEXT_PRIVATE_START_TIME;
-  if (startTime && /^\d+$/.test(startTime)) return { scope: `build-${startTime}` };
-  return { scope: `parent-${process.ppid}`, maxAgeMs: UNSCOPED_BUILD_MAX_AGE_MS };
+  if (startTime && /^\d+$/.test(startTime)) return { scope: `${mode}-${startTime}` };
+  return { scope: `${mode}-parent-${process.ppid}`, maxAgeMs: UNSCOPED_MAX_AGE_MS };
 }
 
 function log(message: string): void {
@@ -88,7 +85,7 @@ function backoffMs(error: unknown, attempt: number): number {
 
 /**
  * Error codes of failures that may pass on their own: dropped or refused
- * connections, DNS hiccups, timeouts, and a compressed body cut short.
+ * connections, DNS hiccups, timeouts, and a body cut short.
  */
 const RETRYABLE_ERROR_CODES = new Set([
   "ECONNRESET",
@@ -103,6 +100,7 @@ const RETRYABLE_ERROR_CODES = new Set([
   "EHOSTUNREACH",
   "EHOSTDOWN",
   "Z_BUF_ERROR",
+  "ERR_STREAM_PREMATURE_CLOSE",
 ]);
 
 /**
@@ -190,7 +188,7 @@ async function removeDeadLock(lockPath: string): Promise<void> {
   }
 }
 
-/** Deletes payloads that earlier builds left for the same URL. */
+/** Deletes payloads that earlier runs of the same mode left for the same URL. */
 async function removeOtherScopes(
   dir: string,
   prefix: string,
@@ -214,10 +212,7 @@ async function loadThroughDisk(
 ): Promise<string> {
   const dir =
     options.cacheDir ?? path.join(process.cwd(), ".next", "cache", "admindoor-blog");
-  const { scope, maxAgeMs } =
-    mode === "build"
-      ? getBuildScope()
-      : { scope: "dev", maxAgeMs: options.devCacheMaxAgeMs ?? DEFAULT_DEV_MAX_AGE_MS };
+  const { scope, maxAgeMs } = getRunScope(mode);
   const prefix = `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.`;
   const dataName = `${prefix}${scope}.json`;
   const dataPath = path.join(dir, dataName);
@@ -264,7 +259,7 @@ async function loadThroughDisk(
       const tmpPath = `${dataPath}.${process.pid}.tmp`;
       await writeFile(tmpPath, text, "utf8");
       await rename(tmpPath, dataPath);
-      if (mode === "build") await removeOtherScopes(dir, prefix, dataName);
+      await removeOtherScopes(dir, `${prefix}${mode}-`, dataName);
     } catch {
       // Other workers will fetch for themselves.
     }
@@ -276,41 +271,39 @@ async function loadThroughDisk(
 
 /**
  * Fetches JSON from an Admindoor URL once per `next build`, shared by every
- * static-generation worker. `next dev` and running servers reuse the payload
- * for a few minutes. Failed fetches are never cached.
+ * static-generation worker, and once per `next dev` start. A running server
+ * (`next start`) fetches once and keeps the payload. To pick up new or edited
+ * posts, build again (a redeploy) or restart `next dev`. Failed fetches are
+ * never cached.
+ *
+ * Each call returns a new copy of the payload, so a caller that changes it
+ * doesn't change what later callers get.
  */
 export function fetchAdmindoorJsonOnce<T = unknown>(
   url: string,
   options: AdmindoorFetchOptions = {},
 ): Promise<T> {
   const mode = getMode();
-  const maxAgeMs =
-    mode === "build"
-      ? Number.POSITIVE_INFINITY
-      : mode === "dev"
-        ? (options.devCacheMaxAgeMs ?? DEFAULT_DEV_MAX_AGE_MS)
-        : (options.runtimeCacheMaxAgeMs ?? DEFAULT_RUNTIME_MAX_AGE_MS);
   const key = `${mode}:${url}`;
-  const hit = memo.get(key);
+  let text = memo.get(key);
 
-  if (hit && Date.now() - hit.storedAt < maxAgeMs) {
-    return hit.promise as Promise<T>;
+  if (!text) {
+    const promise = (async () => {
+      const loaded =
+        mode === "runtime"
+          ? await fetchWithRetry(url, options)
+          : await loadThroughDisk(url, mode, options);
+      parseJson(loaded, url);
+      return loaded;
+    })();
+    memo.set(key, promise);
+    promise.catch(() => {
+      if (memo.get(key) === promise) memo.delete(key);
+    });
+    text = promise;
   }
 
-  const promise = (async () => {
-    const text =
-      mode === "runtime"
-        ? await fetchWithRetry(url, options)
-        : await loadThroughDisk(url, mode, options);
-    return parseJson(text, url) as T;
-  })();
-
-  memo.set(key, { promise, storedAt: Date.now() });
-  promise.catch(() => {
-    if (memo.get(key)?.promise === promise) memo.delete(key);
-  });
-
-  return promise;
+  return text.then((loaded) => parseJson(loaded, url) as T);
 }
 
 /** Clears the in-memory cache. For tests. */

@@ -1,5 +1,6 @@
 import http from "node:http";
 import https from "node:https";
+import { pipeline, type Transform, Writable } from "node:stream";
 import zlib from "node:zlib";
 
 /** An HTTP error the caller may retry (429 and 5xx), with the server's `Retry-After` in ms. */
@@ -28,17 +29,42 @@ function parseRetryAfter(value: string | undefined): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
-function decode(response: http.IncomingMessage): NodeJS.ReadableStream {
-  switch (response.headers["content-encoding"]) {
+function createDecoder(encoding: string | undefined): Transform | undefined {
+  switch (encoding) {
     case "gzip":
-      return response.pipe(zlib.createGunzip());
+      return zlib.createGunzip();
     case "deflate":
-      return response.pipe(zlib.createInflate());
+      return zlib.createInflate();
     case "br":
-      return response.pipe(zlib.createBrotliDecompress());
+      return zlib.createBrotliDecompress();
     default:
-      return response;
+      return undefined;
   }
+}
+
+/**
+ * Reads a response body, decompressing it if needed. `pipeline` passes on an
+ * error from any stream, and treats a connection that closes before the body
+ * ends as an error, so a dropped or timed-out response never leaves the
+ * promise waiting.
+ */
+function readBody(response: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const collect = new Writable({
+      write(chunk: Buffer, _encoding, callback) {
+        chunks.push(chunk);
+        callback();
+      },
+    });
+    const done = (error: Error | null) => {
+      if (error) reject(error);
+      else resolve(Buffer.concat(chunks).toString("utf8"));
+    };
+    const decoder = createDecoder(response.headers["content-encoding"]);
+    if (decoder) pipeline(response, decoder, collect, done);
+    else pipeline(response, collect, done);
+  });
 }
 
 /**
@@ -97,11 +123,7 @@ export function getText(
           return;
         }
 
-        const chunks: Buffer[] = [];
-        const body = decode(response);
-        body.on("data", (chunk: Buffer) => chunks.push(chunk));
-        body.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-        body.on("error", reject);
+        readBody(response).then(resolve, reject);
       },
     );
 

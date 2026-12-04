@@ -33,6 +33,8 @@ type Reply = {
   headers?: Record<string, string>;
   /** Drop the connection instead of answering. */
   reset?: boolean;
+  /** Send this much of a gzip body, then stall or drop the connection. */
+  partial?: { gzip: Buffer; then: "stall" | "reset" };
 };
 
 let server: http.Server;
@@ -48,6 +50,14 @@ beforeAll(async () => {
     const reply = replies.shift() ?? { status: 200, body: payload };
     if (reply.reset) {
       request.socket.destroy();
+      return;
+    }
+    if (reply.partial) {
+      const { gzip, then } = reply.partial;
+      response.writeHead(200, { "content-encoding": "gzip" });
+      response.write(gzip.subarray(0, Math.floor(gzip.length / 2)), () => {
+        if (then === "reset") request.socket.destroy();
+      });
       return;
     }
     response.writeHead(reply.status, reply.headers);
@@ -189,6 +199,34 @@ describe("createAdmindoorSource fetching", () => {
     expect(requests).toHaveLength(2);
   });
 
+  it("times out a compressed response that stalls partway", async () => {
+    replies = [{ status: 200, partial: { gzip: gzipSync(payload), then: "stall" } }];
+
+    await expect(
+      fetchAdmindoorBlogContent({ apiUrl: nextUrl(), maxAttempts: 1, timeoutMs: 200 }),
+    ).rejects.toThrow();
+  });
+
+  it("retries a compressed response dropped partway", async () => {
+    replies = [{ status: 200, partial: { gzip: gzipSync(payload), then: "reset" } }];
+
+    expect(await createAdmindoorSource({ apiUrl: nextUrl() }).getPosts()).toHaveLength(
+      3,
+    );
+    expect(requests).toHaveLength(2);
+  });
+
+  it("gives each caller its own copy of the payload", async () => {
+    const apiUrl = nextUrl();
+
+    const first = await fetchAdmindoorBlogContent({ apiUrl });
+    first.blogs![0]!.title += " | Site";
+    const second = await fetchAdmindoorBlogContent({ apiUrl });
+
+    expect(second.blogs![0]!.title).toBe(sampleResponse.blogs[0]!.title);
+    expect(requests).toHaveLength(1);
+  });
+
   it("does not retry a configuration mistake", async () => {
     await expect(
       fetchAdmindoorBlogContent({ apiUrl: "www.example.com/api/v1/x/content" }),
@@ -240,6 +278,27 @@ describe("fetchAdmindoorJsonOnce during next build", () => {
     // The earlier build's payload is cleaned up.
     expect(readdirSync(cacheDir).filter((name) => name.endsWith(".json"))).toEqual([
       expect.stringContaining("build-2000"),
+    ]);
+  });
+
+  it("shares one payload during a next dev run and refetches when it restarts", async () => {
+    const url = nextUrl();
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PRIVATE_START_TIME", "1000");
+
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    // The dev server reloaded the module: new memory, same disk cache.
+    clearAdmindoorFetchMemo();
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    expect(requests).toHaveLength(1);
+
+    // `next dev` was restarted.
+    vi.stubEnv("NEXT_PRIVATE_START_TIME", "2000");
+    clearAdmindoorFetchMemo();
+    await fetchAdmindoorJsonOnce(url, { cacheDir });
+    expect(requests).toHaveLength(2);
+    expect(readdirSync(cacheDir).filter((name) => name.endsWith(".json"))).toEqual([
+      expect.stringContaining("dev-2000"),
     ]);
   });
 
