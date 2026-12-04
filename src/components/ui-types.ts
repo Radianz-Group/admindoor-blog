@@ -74,8 +74,11 @@ export type BlogPostPageClassNames = {
   byline?: string;
   avatar?: string;
   authorName?: string;
+  /** The line holding both dates. */
+  dates?: string;
+  /** "Published on - 08 Jan 2025". */
   date?: string;
-  /** The "Updated …" text shown after the publish date when a post was edited. */
+  /** "Last updated - 09 Jan 2025", shown when a post was edited. */
   updatedDate?: string;
   cover?: string;
   breadcrumbs?: BlogPostBreadcrumbsClassNames;
@@ -125,6 +128,8 @@ export interface BlogPostUi {
   renderCard?: (article: BlogArticleCardData) => ReactNode;
   cardFooter?: ReactNode;
   ctaLabel?: string;
-  /** Text before the updated date in the post header. Default `"Updated"`. */
+  /** Text before the publish date in the post header. Default `"Published on"`. */
+  publishedLabel?: string;
+  /** Text before the updated date in the post header. Default `"Last updated"`. */
   updatedLabel?: string;
 }

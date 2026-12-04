@@ -42,8 +42,6 @@ export const listingUi: BlogListingUi = {
 export const postUi: BlogPostUi = {
   cardFooter: brandFooter,
   ctaLabel: "Read more",
-  // Shown before the updated date on edited posts. Default "Updated".
-  updatedLabel: "Last updated",
   classNames: {
     breadcrumbs: {
       item: "hover:text-(--blog-accent)",
@@ -54,7 +52,6 @@ export const postUi: BlogPostUi = {
     takeaways: {
       bullet: "bg-(--blog-accent)",
     },
-    updatedDate: "font-medium text-(--blog-accent)",
     card: cardClassNames,
   },
 };

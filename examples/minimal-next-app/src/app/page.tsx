@@ -17,7 +17,7 @@ const demoLinks = [
     href: "/blog/debt-advisory-refinancing-playbook",
     label: "Edited post",
     detail:
-      '"Last updated" date after the publish date (custom ui.updatedLabel), matching dateModified in the JSON-LD',
+      '"Published on - 08 Jan 2025" and "Last updated - 22 Jan 2025" in the header, matching dateModified in the JSON-LD',
   },
   {
     href: "/blog/working-capital-before-fundraise",

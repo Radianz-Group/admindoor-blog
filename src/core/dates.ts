@@ -12,12 +12,25 @@ export function isValidPostDate(value: unknown): value is string {
   return parsePostDate(value) !== undefined;
 }
 
-export function formatPostDate(date: string, locale: string = DEFAULT_LOCALE): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(date));
+/**
+ * How a post date is written: `"long"` is "8 January 2025" (cards, search),
+ * `"short"` is "08 Jan 2025" (the post page header). Both follow the locale.
+ */
+export type PostDateStyle = "long" | "short";
+
+const DATE_STYLE_OPTIONS: Record<PostDateStyle, Intl.DateTimeFormatOptions> = {
+  long: { day: "numeric", month: "long", year: "numeric" },
+  short: { day: "2-digit", month: "short", year: "numeric" },
+};
+
+export function formatPostDate(
+  date: string,
+  locale: string = DEFAULT_LOCALE,
+  style: PostDateStyle = "long",
+): string {
+  return new Intl.DateTimeFormat(locale, DATE_STYLE_OPTIONS[style]).format(
+    new Date(date),
+  );
 }
 
 /**
@@ -29,14 +42,18 @@ export function getDisplayUpdatedDate(
   publishedAt: string,
   updatedAt: string | undefined,
   locale: string = DEFAULT_LOCALE,
+  style: PostDateStyle = "long",
 ): { date: string; dateTime: string } | undefined {
   const updatedTime = parsePostDate(updatedAt);
   const publishedTime = parsePostDate(publishedAt);
   if (updatedTime === undefined || updatedAt === undefined) return undefined;
   if (publishedTime !== undefined && updatedTime <= publishedTime) return undefined;
 
-  const date = formatPostDate(updatedAt, locale);
-  if (publishedTime !== undefined && date === formatPostDate(publishedAt, locale)) {
+  const date = formatPostDate(updatedAt, locale, style);
+  if (
+    publishedTime !== undefined &&
+    date === formatPostDate(publishedAt, locale, style)
+  ) {
     return undefined;
   }
   return { date, dateTime: new Date(updatedTime).toISOString() };

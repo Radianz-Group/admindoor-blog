@@ -30,6 +30,7 @@ export {
   isValidPostDate,
   parsePostDate,
   toDateTimeAttribute,
+  type PostDateStyle,
 } from "./core/dates";
 export {
   CLEAN_SLUG_PATTERN,

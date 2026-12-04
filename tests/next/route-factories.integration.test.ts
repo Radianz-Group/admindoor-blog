@@ -148,7 +148,21 @@ describe("route factories", () => {
     expect(html).not.toMatch(/dateTime="\d{1,2} [A-Z]/);
   });
 
-  it("renders the post page date as a <time> with an ISO dateTime", async () => {
+  it("labels the post page publish date, with an ISO dateTime", async () => {
+    const html = renderToStaticMarkup(
+      await createBlogPostPage(makeConfig()).default({
+        params: Promise.resolve({ slug: "second-post" }),
+      }),
+    );
+
+    expect(html).toContain(
+      'Published on <span aria-hidden="true">-</span> <time dateTime="2024-03-10T00:00:00.000Z">10 Mar 2024</time>',
+    );
+    // Never edited, so no updated date.
+    expect(html).not.toContain("Last updated");
+  });
+
+  it("shows the updated date after the publish date on an edited post", async () => {
     const html = renderToStaticMarkup(
       await createBlogPostPage(makeConfig()).default({
         params: Promise.resolve({ slug: "first-post" }),
@@ -156,35 +170,19 @@ describe("route factories", () => {
     );
 
     expect(html).toMatch(
-      /<time dateTime="2024-01-15T00:00:00.000Z"[^>]*>15 January 2024<\/time>/,
+      /Published on <span aria-hidden="true">-<\/span> <time dateTime="2024-01-15T00:00:00.000Z">15 Jan 2024<\/time><\/span><span[^>]*>Last updated <span aria-hidden="true">-<\/span> <time dateTime="2024-02-01T00:00:00.000Z">01 Feb 2024<\/time>/,
     );
   });
 
-  it("shows the updated date beside the publish date on an edited post", async () => {
+  it("uses custom date labels", async () => {
     const html = renderToStaticMarkup(
-      await createBlogPostPage(makeConfig()).default({
-        params: Promise.resolve({ slug: "first-post" }),
-      }),
+      await createBlogPostPage(makeConfig(), {
+        ui: { publishedLabel: "Posted", updatedLabel: "Edited" },
+      }).default({ params: Promise.resolve({ slug: "first-post" }) }),
     );
 
-    expect(html).toMatch(
-      /Updated <time dateTime="2024-02-01T00:00:00.000Z">1 February 2024<\/time>/,
-    );
-  });
-
-  it("uses a custom updated label, and shows none on a post never edited", async () => {
-    const page = createBlogPostPage(makeConfig(), {
-      ui: { updatedLabel: "Last updated" },
-    });
-    const edited = renderToStaticMarkup(
-      await page.default({ params: Promise.resolve({ slug: "first-post" }) }),
-    );
-    const unedited = renderToStaticMarkup(
-      await page.default({ params: Promise.resolve({ slug: "second-post" }) }),
-    );
-
-    expect(edited).toContain("Last updated <time");
-    expect(unedited).not.toContain("updated <time");
+    expect(html).toContain("Posted <span");
+    expect(html).toContain("Edited <span");
   });
 
   it("links pagination page 1 to the blog index", async () => {
