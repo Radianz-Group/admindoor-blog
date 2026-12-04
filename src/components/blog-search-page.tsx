@@ -11,7 +11,11 @@ import {
   DEFAULT_SEARCH_PLACEHOLDER,
   DEFAULT_SEARCH_QUERY_PARAM,
 } from "admindoor-blog/constants";
-import { getBlogBasePath, getListingPageUrl } from "admindoor-blog/next";
+import {
+  getBlogBasePath,
+  getBlogSearchPath,
+  getListingPageUrl,
+} from "admindoor-blog/next";
 import { BlogSearchExperience } from "./blog-search-experience";
 import { cn } from "./primitives/cn";
 import type { BlogListingUi } from "./ui-types";
@@ -53,7 +57,7 @@ export function BlogSearchPage({
         records={records}
         initialQuery={query}
         weights={weights}
-        basePath={getBlogBasePath(config)}
+        searchPath={getBlogSearchPath(config)}
         listingPageOneUrl={getListingPageUrl(config, 1)}
         queryParam={search?.queryParam ?? DEFAULT_SEARCH_QUERY_PARAM}
         maxQueryLength={search?.maxQueryLength ?? DEFAULT_SEARCH_MAX_QUERY_LENGTH}

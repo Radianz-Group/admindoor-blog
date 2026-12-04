@@ -2,7 +2,11 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { BlogConfig } from "admindoor-blog";
-import { formatPostDate } from "admindoor-blog";
+import {
+  formatPostDate,
+  getDisplayUpdatedDate,
+  toDateTimeAttribute,
+} from "admindoor-blog";
 import type { BlogPost } from "admindoor-blog";
 import { DEFAULT_LISTING_TITLE, DEFAULT_LOCALE } from "admindoor-blog/constants";
 import {
@@ -41,7 +45,14 @@ export function BlogPostPage({
   ui,
 }: BlogPostPageProps) {
   const locale = config.locale ?? DEFAULT_LOCALE;
-  const formattedDate = formatPostDate(post.publishedAt, locale);
+  const formattedDate = formatPostDate(post.publishedAt, locale, "short");
+  const publishedDateTime = toDateTimeAttribute(post.publishedAt);
+  const updated = getDisplayUpdatedDate(
+    post.publishedAt,
+    post.updatedAt,
+    locale,
+    "short",
+  );
   const structuredData = buildBlogPostStructuredData(config, post, { homeHref });
   const blogHref = getListingPageUrl(config, 1);
   const shareUrl = getPostShareUrl(config, post);
@@ -139,14 +150,23 @@ export function BlogPostPage({
                     </span>
                   </>
                 ) : null}
-                <p
+                <div
                   className={cn(
-                    "shrink-0 text-xs whitespace-nowrap text-(--blog-muted-fg)",
-                    classNames?.date,
+                    "flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-xs text-(--blog-muted-fg)",
+                    classNames?.dates,
                   )}
                 >
-                  {formattedDate}
-                </p>
+                  <span className={cn("whitespace-nowrap", classNames?.date)}>
+                    {ui?.publishedLabel ?? "Published on"} <span aria-hidden>-</span>{" "}
+                    <time dateTime={publishedDateTime}>{formattedDate}</time>
+                  </span>
+                  {updated ? (
+                    <span className={cn("whitespace-nowrap", classNames?.updatedDate)}>
+                      {ui?.updatedLabel ?? "Last updated"} <span aria-hidden>-</span>{" "}
+                      <time dateTime={updated.dateTime}>{updated.date}</time>
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
             {shareEnabled ? (

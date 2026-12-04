@@ -6,7 +6,14 @@ import type { AdmindoorContentResponse } from "../../src/adapters/admindoor/api-
 import type { BlogConfig } from "../../src/core/config-schema";
 import { buildListingMetadata } from "../../src/seo/listing-metadata";
 import { buildBlogPostMetadata } from "../../src/seo/metadata";
-import { serializeJsonLd } from "../../src/seo/helpers";
+import {
+  formatPageTitle,
+  serializeJsonLd,
+  toAbsoluteSiteUrl,
+  toOpenGraphLocale,
+} from "../../src/seo/helpers";
+import { buildSearchMetadata } from "../../src/seo/search-metadata";
+import { createBlogConfig } from "../../src/next/create-blog-config";
 import { generateBlogSitemapEntries } from "../../src/seo/sitemap";
 import {
   buildBlogPostStructuredData,
@@ -30,7 +37,7 @@ const testConfig: BlogConfig = {
     logoHeight: 512,
     twitterHandle: "@testsite",
   },
-  content: { type: "admindoor", apiUrl: "https://api.example.com/blogs" },
+  content: { getPosts: async () => [] },
   listing: {
     title: "Insights & Updates",
     subtitle: "Expert perspectives on finance and advisory.",
@@ -127,7 +134,9 @@ describe("buildBlogPostMetadata", () => {
           "type": "article",
           "url": "https://www.example.com/blog/first-post",
         },
-        "title": "First Post SEO Title - Test Site",
+        "title": {
+          "absolute": "First Post SEO Title - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "SEO description for the first post.",
@@ -147,7 +156,7 @@ describe("buildBlogPostMetadata", () => {
     )!;
 
     expect(buildBlogPostMetadata(testConfig, postWithoutSeo)).toMatchObject({
-      title: "Second Post - Test Site",
+      title: { absolute: "Second Post - Test Site" },
       description: "A newer article with rich content.",
       openGraph: {
         title: "Second Post",
@@ -219,10 +228,10 @@ describe("buildBlogPostStructuredData", () => {
           ],
           "inLanguage": "en",
           "isPartOf": {
-            "@id": "https://www.example.com/blog/p/1#blog",
+            "@id": "https://www.example.com/blog#blog",
             "@type": "Blog",
             "name": "Insights & Updates",
-            "url": "https://www.example.com/blog/p/1",
+            "url": "https://www.example.com/blog",
           },
           "keywords": "finance, advisory",
           "mainEntityOfPage": {
@@ -255,7 +264,7 @@ describe("buildBlogPostStructuredData", () => {
             },
             {
               "@type": "ListItem",
-              "item": "https://www.example.com/blog/p/1",
+              "item": "https://www.example.com/blog",
               "name": "Insights & Updates",
               "position": 2,
             },
@@ -285,6 +294,41 @@ describe("buildBlogPostStructuredData", () => {
       ]
     `);
   });
+
+  it("uses an absolute homeHref as-is in the breadcrumb", () => {
+    const breadcrumbItems = (homeHref: string) => {
+      const schemas = buildBlogPostStructuredData(testConfig, testPost, { homeHref });
+      const breadcrumb = schemas.find((schema) => schema["@type"] === "BreadcrumbList");
+      return (breadcrumb?.itemListElement as { item: string }[]).map(
+        (entry) => entry.item,
+      );
+    };
+
+    expect(breadcrumbItems("https://corporate.example.org/")[0]).toBe(
+      "https://corporate.example.org/",
+    );
+    expect(breadcrumbItems("/home")[0]).toBe("https://www.example.com/home");
+  });
+});
+
+describe("toAbsoluteSiteUrl", () => {
+  it("joins relative paths onto site.url, keeping its path", () => {
+    expect(toAbsoluteSiteUrl("https://www.example.com/", "blog")).toBe(
+      "https://www.example.com/blog",
+    );
+    expect(toAbsoluteSiteUrl("https://www.example.com/sub", "/blog")).toBe(
+      "https://www.example.com/sub/blog",
+    );
+  });
+
+  it("returns absolute http(s) URLs unchanged", () => {
+    expect(
+      toAbsoluteSiteUrl("https://www.example.com", "https://other.example/x"),
+    ).toBe("https://other.example/x");
+    expect(toAbsoluteSiteUrl("https://www.example.com", "HTTP://other.example")).toBe(
+      "HTTP://other.example",
+    );
+  });
 });
 
 describe("buildListingStructuredData", () => {
@@ -299,7 +343,7 @@ describe("buildListingStructuredData", () => {
         "@type": "CollectionPage",
         name: "Insights & Updates",
         description: "Expert perspectives on finance and advisory.",
-        url: "https://www.example.com/blog/p/1",
+        url: "https://www.example.com/blog",
         isPartOf: {
           "@type": "WebSite",
           "@id": "https://www.example.com#website",
@@ -336,7 +380,7 @@ describe("buildListingMetadata", () => {
     expect(buildListingMetadata(testConfig, 1, 2)).toMatchInlineSnapshot(`
       {
         "alternates": {
-          "canonical": "/blog/p/1",
+          "canonical": "/blog",
           "next": "/blog/p/2",
         },
         "description": "Expert perspectives on finance and advisory.",
@@ -354,9 +398,11 @@ describe("buildListingMetadata", () => {
           "siteName": "Test Site",
           "title": "Insights & Updates",
           "type": "website",
-          "url": "https://www.example.com/blog/p/1",
+          "url": "https://www.example.com/blog",
         },
-        "title": "Insights & Updates - Test Site",
+        "title": {
+          "absolute": "Insights & Updates - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "Expert perspectives on finance and advisory.",
@@ -375,7 +421,7 @@ describe("buildListingMetadata", () => {
       {
         "alternates": {
           "canonical": "/blog/p/2",
-          "prev": "/blog/p/1",
+          "prev": "/blog",
         },
         "description": "Expert perspectives on finance and advisory.",
         "metadataBase": "https://www.example.com/",
@@ -394,7 +440,9 @@ describe("buildListingMetadata", () => {
           "type": "website",
           "url": "https://www.example.com/blog/p/2",
         },
-        "title": "Insights & Updates — Page 2 - Test Site",
+        "title": {
+          "absolute": "Insights & Updates — Page 2 - Test Site",
+        },
         "twitter": {
           "card": "summary_large_image",
           "description": "Expert perspectives on finance and advisory.",
@@ -417,7 +465,7 @@ describe("generateBlogSitemapEntries", () => {
     ];
 
     expect(generateBlogSitemapEntries(testConfig, posts)).toEqual([
-      { url: "https://www.example.com/blog/p/1" },
+      { url: "https://www.example.com/blog" },
       {
         url: "https://www.example.com/blog/first-post",
         lastModified: "2024-02-01T00:00:00.000Z",
@@ -427,5 +475,71 @@ describe("generateBlogSitemapEntries", () => {
         lastModified: "2024-03-10T00:00:00.000Z",
       },
     ]);
+  });
+});
+
+describe("page titles", () => {
+  it("formats every blog title as absolute so host templates are not applied twice", () => {
+    expect(buildBlogPostMetadata(testConfig, testPost).title).toEqual({
+      absolute: "First Post SEO Title - Test Site",
+    });
+    expect(buildSearchMetadata(testConfig).title).toEqual({
+      absolute: "Search - Test Site",
+    });
+  });
+
+  it("uses site.titleTemplate when set", () => {
+    const config: BlogConfig = {
+      ...testConfig,
+      site: { ...testConfig.site, titleTemplate: "%s | Test Site" },
+    };
+
+    expect(buildBlogPostMetadata(config, testPost).title).toEqual({
+      absolute: "First Post SEO Title | Test Site",
+    });
+    expect(buildListingMetadata(config, 2, 3).title).toEqual({
+      absolute: "Insights & Updates — Page 2 | Test Site",
+    });
+  });
+
+  it("keeps $ sequences in titles literal", () => {
+    expect(formatPageTitle(testConfig, "Save $& now $1")).toEqual({
+      absolute: "Save $& now $1 - Test Site",
+    });
+  });
+
+  it("rejects a titleTemplate without %s", () => {
+    expect(() =>
+      createBlogConfig({
+        ...testConfig,
+        site: { ...testConfig.site, titleTemplate: "Blog" },
+      }),
+    ).toThrow(/titleTemplate/);
+  });
+});
+
+describe("og:locale", () => {
+  it.each([
+    ["en-IN", "en_IN"],
+    ["en-us", "en_US"],
+    ["en_HK", "en_HK"],
+    ["fr", "fr"],
+    ["zh-Hant-TW", "zh_TW"],
+    ["sr-Latn-RS", "sr_RS"],
+    ["zh-Hant", "zh"],
+    [" not a locale! ", "not a locale!"],
+  ])("converts %s to %s", (input, expected) => {
+    expect(toOpenGraphLocale(input)).toBe(expected);
+  });
+
+  it("emits the Open Graph form on post and listing metadata", () => {
+    const config: BlogConfig = { ...testConfig, locale: "en-IN" };
+
+    expect(buildBlogPostMetadata(config, testPost).openGraph).toMatchObject({
+      locale: "en_IN",
+    });
+    expect(buildListingMetadata(config, 1, 1).openGraph).toMatchObject({
+      locale: "en_IN",
+    });
   });
 });

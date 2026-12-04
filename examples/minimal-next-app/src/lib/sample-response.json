@@ -794,7 +794,7 @@
     },
     {
       "title": "Invalid Post",
-      "excerpt": "Missing slug and published date — filtered out during normalization."
+      "excerpt": "Missing slug and published date — left out at build time, with a console error."
     }
   ]
 }

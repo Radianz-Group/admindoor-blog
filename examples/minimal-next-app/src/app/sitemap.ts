@@ -4,6 +4,9 @@ import { generateBlogSitemapEntries } from "admindoor-blog/seo";
 
 import { blogConfig } from "@/lib/blog-config";
 
+// Required with `output: "export"`; harmless otherwise.
+export const dynamic = "force-static";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { getAllPosts } = createBlogDataLayer(blogConfig);
   const posts = await getAllPosts();

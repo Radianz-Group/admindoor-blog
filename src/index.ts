@@ -24,7 +24,23 @@ export {
 export { blogConfigInputSchema } from "./core/config-schema";
 export { createBlogConfig, type BlogConfigInput } from "./next/create-blog-config";
 export { createBlogDataLayer } from "./core/create-data-layer";
-export { formatPostDate } from "./core/dates";
+export {
+  formatPostDate,
+  getDisplayUpdatedDate,
+  isValidPostDate,
+  parsePostDate,
+  toDateTimeAttribute,
+  type PostDateStyle,
+} from "./core/dates";
+export {
+  CLEAN_SLUG_PATTERN,
+  assertAllPostsPublishable,
+  formatPostIssue,
+  reportPostIssues,
+  validatePosts,
+  type InvalidPostAction,
+  type PostIssue,
+} from "./core/validate-posts";
 export {
   buildSearchIndex,
   buildSearchRecords,

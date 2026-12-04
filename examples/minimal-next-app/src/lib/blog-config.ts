@@ -1,35 +1,25 @@
-import type { AdmindoorContentResponse } from "admindoor-blog/adapters/admindoor";
 import {
-  normalizeAdmindoorPost,
-  sortPostsByDate,
+  createAdmindoorSource,
+  type AdmindoorContentResponse,
 } from "admindoor-blog/adapters/admindoor";
-import type { BlogContentSource } from "admindoor-blog";
 import { createBlogConfig } from "admindoor-blog";
 
 import sampleResponse from "./sample-response.json";
 
-function createStaticBlogSource(): BlogContentSource {
-  return {
-    async getPosts() {
-      const data = sampleResponse as AdmindoorContentResponse;
-      const posts = (data.blogs ?? [])
-        .map((item) => normalizeAdmindoorPost(item))
-        .filter((post): post is NonNullable<typeof post> => post !== null);
-
-      return sortPostsByDate(posts);
-    },
-  };
-}
-
-function resolveContentSource():
-  BlogContentSource | { type: "admindoor"; apiUrl: string } {
+/**
+ * Live Admindoor posts when a project ID (or API URL) is set, fetched once per
+ * build. Otherwise the bundled sample payload, passed with `data` so nothing
+ * is fetched.
+ */
+function resolveContentSource() {
+  const projectId = process.env.NEXT_PUBLIC_ADMINDOOR_PROJECT_ID?.trim();
   const apiUrl = process.env.BLOG_API_URL?.trim();
 
-  if (apiUrl) {
-    return { type: "admindoor", apiUrl };
+  if (projectId || apiUrl) {
+    return createAdmindoorSource({ projectId, apiUrl });
   }
 
-  return createStaticBlogSource();
+  return createAdmindoorSource({ data: sampleResponse as AdmindoorContentResponse });
 }
 
 export const blogConfig = createBlogConfig({

@@ -3,17 +3,19 @@ import { describe, expect, it } from "vitest";
 import type { BlogConfig } from "../../src/core/config-schema";
 import {
   getBlogBasePath,
+  getBlogSearchPath,
   getBlogSearchUrl,
   getListingBasePath,
   getListingPageUrl,
   getPostShareUrl,
   getPostShareUtm,
   getPostUrl,
+  getReservedPostSlugs,
 } from "../../src/next/paths";
 
 const baseConfig: BlogConfig = {
   site: { name: "Test Site", url: "https://example.com" },
-  content: { type: "admindoor", apiUrl: "https://api.example.com/blogs" },
+  content: { getPosts: async () => [] },
 };
 
 describe("path helpers", () => {
@@ -21,8 +23,12 @@ describe("path helpers", () => {
     expect(getBlogBasePath(baseConfig)).toBe("/blog");
     expect(getListingBasePath(baseConfig)).toBe("/blog/p");
     expect(getPostUrl(baseConfig, "hello-world")).toBe("/blog/hello-world");
+    expect(getListingPageUrl(baseConfig, 1)).toBe("/blog");
     expect(getListingPageUrl(baseConfig, 2)).toBe("/blog/p/2");
-    expect(getBlogSearchUrl(baseConfig, "react search")).toBe("/blog?q=react+search");
+    expect(getBlogSearchPath(baseConfig)).toBe("/blog/search");
+    expect(getBlogSearchUrl(baseConfig, "react search")).toBe(
+      "/blog/search?q=react+search",
+    );
   });
 
   it("respects custom route paths", () => {
@@ -34,8 +40,9 @@ describe("path helpers", () => {
     expect(getBlogBasePath(config)).toBe("/articles");
     expect(getListingBasePath(config)).toBe("/articles/page");
     expect(getPostUrl(config, "my-post")).toBe("/articles/my-post");
+    expect(getListingPageUrl(config, 1)).toBe("/articles");
     expect(getListingPageUrl(config, 3)).toBe("/articles/page/3");
-    expect(getBlogSearchUrl(config, "next")).toBe("/articles?q=next");
+    expect(getBlogSearchUrl(config, "next")).toBe("/articles/search?q=next");
   });
 
   it("normalizes paths without a leading slash and trailing slashes", () => {
@@ -46,6 +53,35 @@ describe("path helpers", () => {
 
     expect(getBlogBasePath(config)).toBe("/news");
     expect(getListingBasePath(config)).toBe("/news/pages");
+  });
+
+  it("uses a custom search path", () => {
+    const config: BlogConfig = { ...baseConfig, routes: { searchPath: "find/" } };
+
+    expect(getBlogSearchPath(config)).toBe("/find");
+    expect(getBlogSearchUrl(config, "x")).toBe("/find?q=x");
+  });
+
+  it("percent-encodes slugs in post URLs", () => {
+    expect(getPostUrl(baseConfig, "Ünïcode Post")).toBe(
+      "/blog/%C3%9Cn%C3%AFcode%20Post",
+    );
+  });
+
+  it("reserves slugs that blog routes use under the base path", () => {
+    const withSearch: BlogConfig = { ...baseConfig, search: { enabled: true } };
+
+    expect(getReservedPostSlugs(withSearch).sort()).toEqual(["p", "search"]);
+    expect(
+      getReservedPostSlugs({
+        ...withSearch,
+        routes: { listingPath: "/archive", searchPath: "/blog/find/all" },
+      }),
+    ).toEqual(["find"]);
+  });
+
+  it("leaves the search slug free when search is off", () => {
+    expect(getReservedPostSlugs(baseConfig)).toEqual(["p"]);
   });
 });
 

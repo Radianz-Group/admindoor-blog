@@ -1,5 +1,8 @@
 import { getPageNumbers } from "admindoor-blog";
-import { DEFAULT_BLOG_LISTING_PATH } from "admindoor-blog/constants";
+import {
+  DEFAULT_BLOG_BASE_PATH,
+  DEFAULT_BLOG_LISTING_PATH,
+} from "admindoor-blog/constants";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
@@ -10,7 +13,13 @@ import type { BlogPaginationClassNames } from "./ui-types";
 export interface BlogPaginationProps {
   currentPage: number;
   totalPages: number;
+  /** Prefix for listing pages 2 and up, e.g. `/blog/p`. Page 2 is `{basePath}/2`. */
   basePath?: string;
+  /**
+   * URL of page 1, the blog index. Default `/blog` with the default `basePath`,
+   * otherwise `{basePath}/1`, which also renders page 1.
+   */
+  firstPageHref?: string;
   className?: string;
   classNames?: BlogPaginationClassNames;
 }
@@ -19,6 +28,9 @@ export function BlogPagination({
   currentPage,
   totalPages,
   basePath = DEFAULT_BLOG_LISTING_PATH,
+  firstPageHref = basePath === DEFAULT_BLOG_LISTING_PATH
+    ? DEFAULT_BLOG_BASE_PATH
+    : `${basePath}/1`,
   className,
   classNames,
 }: BlogPaginationProps) {
@@ -27,6 +39,10 @@ export function BlogPagination({
   const pageNumbers = getPageNumbers(currentPage, totalPages);
   const previousPage = currentPage > 1 ? currentPage - 1 : null;
   const nextPage = currentPage < totalPages ? currentPage + 1 : null;
+  // Page 1 is the blog index; page n (n ≥ 2) is `{basePath}/n`, matching
+  // getListingPageUrl, the listing route and the canonical URLs.
+  const pageHref = (page: number) =>
+    page === 1 ? firstPageHref : `${basePath}/${page}`;
 
   return (
     <nav
@@ -38,7 +54,7 @@ export function BlogPagination({
         <li>
           {previousPage ? (
             <BlogButton variant="outline" className={classNames?.link} asChild>
-              <Link href={`${basePath}/${previousPage}`} aria-label="Previous page">
+              <Link href={pageHref(previousPage)} aria-label="Previous page">
                 <ChevronLeft className="h-4 w-4" />
                 <span>Previous</span>
               </Link>
@@ -83,7 +99,7 @@ export function BlogPagination({
                 {isCurrent ? (
                   <span>{page}</span>
                 ) : (
-                  <Link href={`${basePath}/${page}`}>{page}</Link>
+                  <Link href={pageHref(page)}>{page}</Link>
                 )}
               </BlogButton>
             </li>
@@ -93,7 +109,7 @@ export function BlogPagination({
         <li>
           {nextPage ? (
             <BlogButton variant="outline" className={classNames?.link} asChild>
-              <Link href={`${basePath}/${nextPage}`} aria-label="Next page">
+              <Link href={pageHref(nextPage)} aria-label="Next page">
                 <span>Next</span>
                 <ChevronRight className="h-4 w-4" />
               </Link>

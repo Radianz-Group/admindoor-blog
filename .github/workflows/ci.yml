@@ -13,6 +13,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # TODO: upgrade actions/checkout, pnpm/action-setup and actions/setup-node
+      # past @v4. Those versions target Node 20, which GitHub has deprecated,
+      # and every run currently warns that they are forced onto Node 24.
+      # https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -25,6 +29,10 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # Fails on any known vulnerability in runtime dependencies (the package
+      # and the example app). Dev-only tooling is not checked.
+      - run: pnpm audit --prod
 
       - run: pnpm build
 

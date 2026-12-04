@@ -17,10 +17,14 @@ export function getPostsForPage<T>(
   return posts.slice(start, start + postsPerPage);
 }
 
+/**
+ * Parses a listing page param. Only the canonical form is accepted (`2`, not
+ * `02`, `2.0` or `+2`), so each page has exactly one URL.
+ */
 export function parsePageNumber(page: string): number | null {
-  const parsed = Number.parseInt(page, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) return null;
-  return parsed;
+  if (!/^[1-9]\d*$/.test(page)) return null;
+  const parsed = Number(page);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 export function isValidPage(page: number, totalPages: number): boolean {

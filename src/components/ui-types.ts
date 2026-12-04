@@ -74,7 +74,12 @@ export type BlogPostPageClassNames = {
   byline?: string;
   avatar?: string;
   authorName?: string;
+  /** The line holding both dates. */
+  dates?: string;
+  /** "Published on - 08 Jan 2025". */
   date?: string;
+  /** "Last updated - 09 Jan 2025", shown when a post was edited. */
+  updatedDate?: string;
   cover?: string;
   breadcrumbs?: BlogPostBreadcrumbsClassNames;
   tldr?: BlogPostTldrClassNames;
@@ -100,7 +105,10 @@ export interface BlogArticleCardData {
   href: string;
   title: string;
   description?: string;
+  /** The date as shown, e.g. "15 June 2024". */
   date?: string;
+  /** The same date in ISO 8601 form, for the `<time dateTime>` attribute. */
+  dateTime?: string;
   category?: string;
   author?: string;
   authorImage?: string;
@@ -120,4 +128,8 @@ export interface BlogPostUi {
   renderCard?: (article: BlogArticleCardData) => ReactNode;
   cardFooter?: ReactNode;
   ctaLabel?: string;
+  /** Text before the publish date in the post header. Default `"Published on"`. */
+  publishedLabel?: string;
+  /** Text before the updated date in the post header. Default `"Last updated"`. */
+  updatedLabel?: string;
 }

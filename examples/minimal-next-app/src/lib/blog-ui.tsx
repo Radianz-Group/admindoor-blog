@@ -6,6 +6,8 @@ import type { BlogListingUi, BlogPostUi } from "admindoor-blog/components";
  *
  * Fixture note: `structured-finance-outlook-2025` uses a long `primaryTopic` so listing
  * cards show CSS ellipsis; other posts use short topics for fit-content badges.
+ * `debt-advisory-refinancing-playbook` has an `updatedAt` two weeks after it was
+ * published, so its header shows the updated date.
  */
 const cardClassNames = {
   meta: "w-full",

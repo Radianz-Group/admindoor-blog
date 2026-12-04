@@ -4,9 +4,11 @@ import { DEFAULT_LISTING_TITLE } from "../constants";
 import type { BlogConfig } from "../core/config-schema";
 import { getListingPageUrl } from "../next/paths";
 import {
+  formatPageTitle,
   getSiteMetadataBase,
   isHttpsUrl,
   normalizeTwitterHandle,
+  toOpenGraphLocale,
   toAbsoluteSiteUrl,
 } from "./helpers";
 
@@ -18,10 +20,7 @@ export function buildListingMetadata(
   const listingTitle = config.listing?.title ?? DEFAULT_LISTING_TITLE;
   const listingDescription = config.listing?.subtitle ?? "";
   const openGraphTitle = page === 1 ? listingTitle : `${listingTitle} — Page ${page}`;
-  const title =
-    page === 1
-      ? `${listingTitle} - ${config.site.name}`
-      : `${listingTitle} — Page ${page} - ${config.site.name}`;
+  const title = formatPageTitle(config, openGraphTitle);
   const listingPath = getListingPageUrl(config, page);
   const listingUrl = toAbsoluteSiteUrl(config.site.url, listingPath);
   const listingImage = isHttpsUrl(config.site.logoUrl)
@@ -46,7 +45,7 @@ export function buildListingMetadata(
       type: "website",
       url: listingUrl,
       siteName: config.site.name,
-      ...(config.locale ? { locale: config.locale } : {}),
+      ...(config.locale ? { locale: toOpenGraphLocale(config.locale) } : {}),
       ...(listingImage
         ? {
             images: [

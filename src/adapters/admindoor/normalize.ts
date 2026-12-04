@@ -1,11 +1,16 @@
 import { tiptapJsonToSanitizedHtml } from "../../content/tiptap-content";
+import { parsePostDate } from "../../core/dates";
 import type { BlogPost, BlogPostFaq, BlogPostSeo } from "../../core/types";
 import type { AdmindoorBlogPost, AdmindoorBlogSeo } from "./api-types";
 
+/** Newest first. Posts without a valid publish date go last. */
 export function sortPostsByDate(posts: BlogPost[]): BlogPost[] {
-  return [...posts].sort(
-    (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-  );
+  const time = (post: BlogPost) =>
+    parsePostDate(post.publishedAt) ?? Number.NEGATIVE_INFINITY;
+  return [...posts].sort((a, b) => {
+    const [first, second] = [time(a), time(b)];
+    return first === second ? 0 : first < second ? 1 : -1;
+  });
 }
 
 function normalizeSeoFaqs(faqs: AdmindoorBlogSeo["faqs"]): BlogPostFaq[] | undefined {
@@ -99,40 +104,51 @@ export function normalizeSeo(
   };
 }
 
-export function normalizeAdmindoorPost(raw: AdmindoorBlogPost): BlogPost | null {
-  const slug = raw.urlSlug;
-  const title = raw.title;
-  const excerpt = raw.excerpt;
-  const publishedAt = raw.publishedAt ?? raw.createdAt;
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
 
-  if (!slug || !title || !excerpt || !publishedAt) {
-    return null;
-  }
-
-  const content = tiptapJsonToSanitizedHtml(raw.content);
-  const seo = normalizeSeo(raw.seo);
-  const imageUrl = seo?.featuredImage;
-  const authorImage =
-    typeof raw.author?.image === "string" && raw.author.image.startsWith("https://")
-      ? raw.author.image
-      : undefined;
+/**
+ * Maps one Admindoor post to a `BlogPost`, without judging it. Missing text
+ * fields become `""`; the data layer's validation layer (`validatePosts`)
+ * then leaves out, and logs, any post that can't be published.
+ *
+ * The publish date is `publishedAt`, or `createdAt` when `publishedAt` is
+ * missing or blank. `updatedAt` is dropped when it's the same moment as the
+ * publish date.
+ */
+export function normalizeAdmindoorPost(raw: AdmindoorBlogPost): BlogPost {
+  const post: AdmindoorBlogPost =
+    typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  const publishedAt = text(post.publishedAt).trim()
+    ? text(post.publishedAt)
+    : text(post.createdAt);
+  const publishedTime = parsePostDate(publishedAt);
   const updatedAt =
-    typeof raw.updatedAt === "string" && raw.updatedAt !== publishedAt
-      ? raw.updatedAt
+    typeof post.updatedAt === "string" &&
+    post.updatedAt !== "" &&
+    (publishedTime === undefined || parsePostDate(post.updatedAt) !== publishedTime)
+      ? post.updatedAt
+      : undefined;
+
+  const seo = normalizeSeo(post.seo);
+  const authorImage =
+    typeof post.author?.image === "string" && post.author.image.startsWith("https://")
+      ? post.author.image
       : undefined;
 
   return {
-    slug,
-    title,
-    excerpt: excerpt.trim(),
-    content,
+    slug: text(post.urlSlug),
+    title: text(post.title),
+    excerpt: text(post.excerpt).trim(),
+    content: tiptapJsonToSanitizedHtml(post.content),
     publishedAt,
     updatedAt,
-    imageUrl,
-    author: typeof raw.author?.name === "string" ? raw.author.name : undefined,
+    imageUrl: seo?.featuredImage,
+    author: typeof post.author?.name === "string" ? post.author.name : undefined,
     authorImage,
     authorAbout:
-      typeof raw.author?.about === "string" ? raw.author.about.trim() : undefined,
+      typeof post.author?.about === "string" ? post.author.about.trim() : undefined,
     seo,
   };
 }

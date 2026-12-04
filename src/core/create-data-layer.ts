@@ -1,28 +1,38 @@
-import { createAdmindoorSource } from "../adapters/admindoor/create-source";
 import { DEFAULT_LOCALE } from "../constants";
+import { getReservedPostSlugs } from "../next/paths";
 import type { BlogConfig } from "./config-schema";
 import { formatPostDate } from "./dates";
-import type { BlogContentSource, BlogPost } from "./types";
+import {
+  assertAllPostsPublishable,
+  reportPostIssues,
+  validatePosts,
+} from "./validate-posts";
+import type { BlogPost } from "./types";
 
-function isAdmindoorContent(
-  content: BlogConfig["content"],
-): content is { type: "admindoor"; apiUrl: string } {
-  return "type" in content && content.type === "admindoor";
-}
-
-function resolveContentSource(config: BlogConfig): BlogContentSource {
-  if (isAdmindoorContent(config.content)) {
-    return createAdmindoorSource(config.content.apiUrl);
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
   }
-
-  return config.content;
 }
 
 export function createBlogDataLayer(config: BlogConfig) {
-  const source = resolveContentSource(config);
+  const source = config.content;
   const locale = config.locale ?? DEFAULT_LOCALE;
   let cachedPosts: BlogPost[] | null = null;
   let inflightPosts: Promise<BlogPost[]> | null = null;
+
+  async function loadPosts(): Promise<BlogPost[]> {
+    const onInvalidPost = config.validation?.onInvalidPost ?? "drop";
+    const { posts, issues } = validatePosts(
+      await source.getPosts(),
+      getReservedPostSlugs(config),
+    );
+    reportPostIssues(issues, onInvalidPost);
+    if (onInvalidPost === "fail") assertAllPostsPublishable(issues);
+    return posts;
+  }
 
   async function getAllPosts(): Promise<BlogPost[]> {
     if (cachedPosts) {
@@ -30,19 +40,28 @@ export function createBlogDataLayer(config: BlogConfig) {
     }
 
     if (!inflightPosts) {
-      inflightPosts = source.getPosts().then((posts) => {
-        cachedPosts = posts;
-        inflightPosts = null;
-        return posts;
-      });
+      inflightPosts = loadPosts().then(
+        (posts) => {
+          cachedPosts = posts;
+          inflightPosts = null;
+          return posts;
+        },
+        (error: unknown) => {
+          // Don't keep a failed load: the next call tries again.
+          inflightPosts = null;
+          throw error;
+        },
+      );
     }
 
     return inflightPosts;
   }
 
+  /** Matches the raw slug or its percent-decoded form, since route params may arrive either way. */
   async function getPostBySlug(slug: string): Promise<BlogPost | undefined> {
     const posts = await getAllPosts();
-    return posts.find((post) => post.slug === slug);
+    const decoded = decodePathSegment(slug);
+    return posts.find((post) => post.slug === slug || post.slug === decoded);
   }
 
   function formatPostDateForConfig(date: string): string {

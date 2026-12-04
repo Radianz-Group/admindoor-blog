@@ -14,6 +14,12 @@ const demoLinks = [
       "TLDR, boxed Key Takeaways & FAQs (h2), table, BlogPosting JSON-LD, breadcrumbs; related cards use a long category badge (CSS ellipsis)",
   },
   {
+    href: "/blog/debt-advisory-refinancing-playbook",
+    label: "Edited post",
+    detail:
+      '"Published on - 08 Jan 2025" and "Last updated - 22 Jan 2025" in the header, matching dateModified in the JSON-LD',
+  },
+  {
     href: "/blog/working-capital-before-fundraise",
     label: "No-image card",
     detail: "Short category badge sized to the label text (not full card width)",
@@ -24,15 +30,22 @@ const demoLinks = [
     detail: "Compact category badge with image and no author byline",
   },
   {
-    href: "/blog/p/1",
-    label: "Listing page 1",
+    href: "/blog",
+    label: "Blog index (listing page 1)",
     detail:
       "CollectionPage JSON-LD, article grid: long category ellipsis + short fit-content badges, pagination",
   },
   {
     href: "/blog/p/2",
     label: "Listing page 2",
-    detail: "rel prev/next metadata; M&A badge stays compact on a single line",
+    detail:
+      "Pagination links page 1 back to /blog; M&A badge stays compact on a single line",
+  },
+  {
+    href: "/blog/search?q=finance",
+    label: "Search",
+    detail:
+      "Static search page; the query is read in the browser and the page is noindex",
   },
 ] as const;
 
@@ -49,7 +62,7 @@ export default function HomePage() {
       </div>
 
       <Link
-        href="/blog/p/1"
+        href="/blog"
         className="inline-flex w-fit rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
       >
         View blog

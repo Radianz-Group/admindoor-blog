@@ -22,7 +22,7 @@ export const blogConfig = createBlogConfig({
 The host must also provide the search route:
 
 ```tsx
-// src/app/blog/page.tsx
+// src/app/blog/search/page.tsx
 import { createBlogSearchPage } from "admindoor-blog/next";
 import { blogConfig } from "@/lib/blog-config";
 
@@ -32,38 +32,37 @@ export const generateMetadata = searchPage.generateMetadata;
 export default searchPage.default;
 ```
 
-Continue using `getBlogRedirects(blogConfig)` in `next.config.ts`. When search is
-enabled, its `/blog` redirect only runs when the configured query parameter is absent.
+The search page lives at `{basePath}/search` (`/blog/search`); set `routes.searchPath` to
+move it. Before 2.0 it was `/blog` itself. Keep `getBlogRedirects(blogConfig)` in
+`next.config.ts`: with search enabled it redirects old `/blog?q=…` links to
+`/blog/search?q=…`, keeping the query.
 
 ## Routing flow
 
 ```mermaid
 flowchart LR
-  listing["/blog/p/n"]
-  search["/blog?q=terms"]
-  firstPage["/blog/p/1"]
+  listing["/blog or /blog/p/n"]
+  search["/blog/search?q=terms"]
+  index["/blog"]
 
   listing -->|"submit search"| search
-  search -->|"missing or blank query"| firstPage
-  search -->|"search disabled"| firstPage
+  search -->|"missing or blank query"| index
+  search -->|"search disabled"| index
 ```
 
-`/blog` is a **static search shell**: posts are fetched once at build/request time and
+`/blog/search` is a **static search shell**: posts are loaded once at build time and
 shipped to the client as searchable records. The `q` query param is read only in the
 browser (not by the server page), so the route stays compatible with
-`output: "export"` and other static hosts. Baking a server `redirect()` for an empty
-query would turn `/blog` into a permanent redirect to `/blog/p/1` and break
-`/blog?q=…` (hosts preserve the query → `/blog/p/1?q=…`).
+`output: "export"` and other static hosts.
 
-Bare `/blog` (no `q`) is handled by `getBlogRedirects` on the host/CDN. If that
-redirect is absent (for example local navigation), the client search island replaces
-to `/blog/p/1`. The client reads `q` in `useLayoutEffect` and only then renders
-results, so the static shell does not flash empty results before the URL sync.
-Further searches on the results page update browser history and reuse the in-memory
-client index without another server fetch.
+Without a query, the client search island replaces the URL with the blog index (`/blog`).
+The client reads `q` in `useLayoutEffect` and only then renders results, so the static
+shell does not flash empty results before the URL sync. Further searches on the results
+page update browser history and reuse the in-memory client index without another server
+fetch.
 
-The paginated listing remains statically generated. Its search input is a small client
-island that navigates to the search URL.
+The blog index and paginated listing remain statically generated. Their search input is a
+small client island that navigates to the search URL.
 
 ## Configuration
 

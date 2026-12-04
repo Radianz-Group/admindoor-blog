@@ -4,11 +4,13 @@ import type { BlogConfig } from "../core/config-schema";
 import type { BlogPost } from "../core/types";
 import { getPostUrl } from "../next/paths";
 import {
+  formatPageTitle,
   getBlogPostKeywordTags,
   getBlogPostSeoDescription,
   getBlogPostSeoTitle,
   getSiteMetadataBase,
   normalizeTwitterHandle,
+  toOpenGraphLocale,
   toAbsoluteSiteUrl,
 } from "./helpers";
 
@@ -26,7 +28,7 @@ export function buildBlogPostMetadata(config: BlogConfig, post: BlogPost): Metad
 
   return {
     metadataBase: getSiteMetadataBase(config),
-    title: `${seoTitle} - ${config.site.name}`,
+    title: formatPageTitle(config, seoTitle),
     description,
     ...(keywordTags.length ? { keywords: keywordTags } : {}),
     ...(post.seo?.robotsIndex === false
@@ -41,7 +43,7 @@ export function buildBlogPostMetadata(config: BlogConfig, post: BlogPost): Metad
       type: "article",
       url: postUrl,
       siteName: config.site.name,
-      ...(config.locale ? { locale: config.locale } : {}),
+      ...(config.locale ? { locale: toOpenGraphLocale(config.locale) } : {}),
       publishedTime: post.publishedAt,
       ...(post.updatedAt ? { modifiedTime: post.updatedAt } : {}),
       ...(post.author ? { authors: [post.author] } : {}),

@@ -7,13 +7,19 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing (OIDC) and provenance
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
+      # TODO: upgrade actions/checkout, pnpm/action-setup and actions/setup-node
+      # past @v4. Those versions target Node 20, which GitHub has deprecated,
+      # and every run currently warns that they are forced onto Node 24.
+      # https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -48,3 +54,45 @@ jobs:
       - run: pnpm test
 
       - run: npm publish --provenance --access public
+
+  # Runs only after npm publish succeeds. Kept in its own job so write access to
+  # the repo never reaches the job that installs and runs third-party packages,
+  # and so re-running a failed release does not try to publish to npm again.
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create GitHub Release from CHANGELOG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."
+            exit 0
+          fi
+
+          # Notes are the CHANGELOG section for this version: everything after
+          # its "## [x.y.z]" heading up to the next heading or the link list.
+          VERSION="${TAG#v}"
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+
+          FLAGS=(--verify-tag --title "$TAG")
+          if [ -s release-notes.md ] && grep -q '[^[:space:]]' release-notes.md; then
+            FLAGS+=(--notes-file release-notes.md)
+          else
+            echo "No CHANGELOG section for $VERSION, using generated notes."
+            FLAGS+=(--generate-notes)
+          fi
+          # Versions like 1.1.0-beta.1 are marked as pre-releases.
+          case "$VERSION" in *-*) FLAGS+=(--prerelease) ;; esac
+
+          gh release create "$TAG" "${FLAGS[@]}"
