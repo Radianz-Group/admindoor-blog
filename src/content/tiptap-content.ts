@@ -41,7 +41,14 @@ const SUPPORTED_NODE_TYPES = new Set([
   "tableCell",
 ]);
 
-const SUPPORTED_MARK_TYPES = new Set(["bold", "italic", "strike", "code", "link"]);
+const SUPPORTED_MARK_TYPES = new Set([
+  "bold",
+  "italic",
+  "underline",
+  "strike",
+  "code",
+  "link",
+]);
 
 const LEAF_NODE_TYPES = new Set(["horizontalRule", "hardBreak", "image"]);
 
@@ -129,6 +136,7 @@ const ALLOWED_TAGS = [
   "li",
   "strong",
   "em",
+  "u",
   "s",
   "code",
   "pre",
@@ -148,6 +156,10 @@ const ALLOWED_TAGS = [
 /**
  * Strips unsafe markup from CMS HTML. Link `target` and `rel` are kept exactly
  * as the CMS sent them; the package never adds or changes them.
+ *
+ * Links may use `https:`, `mailto:` or `tel:`, or be relative (`/page`,
+ * `#section`). Images must be `https:`. Plain `http:` and protocol-relative
+ * (`//host`) URLs lose their `href`/`src`.
  */
 export function sanitizeBlogHtml(html: string): string {
   return sanitizeHtml(html, {
@@ -162,8 +174,10 @@ export function sanitizeBlogHtml(html: string): string {
     allowedSchemes: ["https"],
     allowedSchemesByTag: {
       img: ["https"],
-      a: ["https"],
+      a: ["https", "mailto", "tel"],
     },
+    // `//other.example` would otherwise pass as a relative URL.
+    allowProtocolRelative: false,
     transformTags: {
       img: (_tagName, attribs) => ({
         tagName: "img",

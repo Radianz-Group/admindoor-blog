@@ -28,6 +28,31 @@ describe("sanitizeBlogHtml", () => {
     expect(sanitized).toContain('decoding="async"');
   });
 
+  it("keeps mailto and tel links but strips unsafe and http schemes", () => {
+    const sanitized = sanitizeBlogHtml(
+      '<a href="mailto:hello@example.com">Mail</a>' +
+        '<a href="tel:+911234567890">Call</a>' +
+        '<a href="http://insecure.example">Http</a>' +
+        '<a href="//other.example/x">Protocol-relative</a>' +
+        '<a href="javascript:alert(1)">Js</a>' +
+        '<a href="data:text/html,x">Data</a>' +
+        '<img src="mailto:x@example.com" />',
+    );
+
+    expect(sanitized).toBe(
+      '<a href="mailto:hello@example.com">Mail</a>' +
+        '<a href="tel:+911234567890">Call</a>' +
+        "<a>Http</a><a>Protocol-relative</a><a>Js</a><a>Data</a>" +
+        '<img loading="lazy" decoding="async" />',
+    );
+  });
+
+  it("keeps underline", () => {
+    expect(sanitizeBlogHtml("<p><u>Underlined</u></p>")).toBe(
+      "<p><u>Underlined</u></p>",
+    );
+  });
+
   it("keeps link target and rel exactly as given", () => {
     const html =
       '<a href="https://a.example" target="_blank" rel="noopener">A</a>' +
@@ -73,6 +98,36 @@ describe("tiptapJsonToSanitizedHtml", () => {
     });
 
     expect(html).toBe('<p><a href="https://a.example/next">Read next</a></p>');
+  });
+
+  it("renders underline marks and mailto/tel links from TipTap JSON", () => {
+    const html = tiptapJsonToSanitizedHtml({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Note", marks: [{ type: "underline" }] },
+            {
+              type: "text",
+              text: " email",
+              marks: [{ type: "link", attrs: { href: "mailto:hello@example.com" } }],
+            },
+            {
+              type: "text",
+              text: " call",
+              marks: [{ type: "link", attrs: { href: "tel:+911234567890" } }],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(html).toBe(
+      "<p><u>Note</u>" +
+        '<a href="mailto:hello@example.com"> email</a>' +
+        '<a href="tel:+911234567890"> call</a></p>',
+    );
   });
 
   it("keeps code, strike, code blocks, rules and list start as sent", () => {
