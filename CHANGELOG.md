@@ -8,6 +8,10 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 - **The Admindoor source uses Admindoor's new API URL.** `createAdmindoorSource({ projectId })` now fetches `https://app.admindoor.com/api/v1/{projectId}/content/blog` instead of `https://www.admindoor.com/api/v1/{projectId}/content`. Sites that pass `projectId` need no code change. Sites that pass a full `apiUrl` should update it.
 
+### Fixed
+
+- **Blogs with more posts than Admindoor returns in one response no longer lose their older posts.** The Admindoor source, and `fetchAdmindoorBlogContent`, now request pages of 100 posts, Admindoor's maximum, until `hasMore` is false; the new `pageSize` option lowers that. Before this, only the first page was read. `limit` and `page` query parameters are set on `apiUrl` too, replacing any it already has, and a server that reports more posts but keeps returning the same ones fails the build. A post repeated on the next page, because another was published between the two requests, is kept once. A full page without `hasMore` logs a warning that posts may be missing.
+
 ## [2.0.0] - 2026-12-04
 
 The README's [Upgrading to 2.0](./README.md#upgrading-to-20) section lists the migration steps.

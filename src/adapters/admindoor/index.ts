@@ -11,6 +11,7 @@ export {
   normalizeAdmindoorResponse,
   type AdmindoorContentInput,
   type AdmindoorEndpointOptions,
+  type AdmindoorPagingOptions,
   type AdmindoorSourceOptions,
 } from "./create-source";
 export { ADMINDOOR_ORIGIN, getAdmindoorBlogApiUrl } from "./endpoints";

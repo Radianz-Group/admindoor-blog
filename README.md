@@ -88,7 +88,8 @@ The blog is a statically generated site first; Admindoor is one way to feed it. 
 
 **Admindoor, fetched by the package.** `createAdmindoorSource({ projectId })` (or `{ apiUrl }` for a full URL) fetches the blog API:
 
-- **Once per `next build`.** Static generation runs in several worker processes; they share one payload through a lock file in `.next/cache/admindoor-blog`, so a build makes one request however many pages it renders. Each build fetches fresh: a payload from an earlier build is never reused, even when the host restores `.next/cache`.
+- **Once per `next build`.** Static generation runs in several worker processes; they share one payload through a lock file in `.next/cache/admindoor-blog`, so a build fetches the posts once however many pages it renders. Each build fetches fresh: a payload from an earlier build is never reused, even when the host restores `.next/cache`.
+- **Every post.** Admindoor returns posts in pages; the package requests 100 at a time, Admindoor's maximum (lower it with `pageSize`), until there are no more.
 - **Without making pages dynamic.** It uses Node's `https` module rather than Next.js's patched `fetch`, so route files don't need `dynamic = "force-static"` or `revalidate`, and nothing lands in Next.js's data cache.
 - **With retries.** `429` and `5xx` responses and network errors are retried with backoff, honouring `Retry-After`. A failed fetch is never cached.
 - **In development** (`next dev`) posts are fetched once when the dev server starts, and reused through hot reloads so they don't hit Admindoor's rate limit.
@@ -100,6 +101,7 @@ The blog is a statically generated site first; Admindoor is one way to feed it. 
 | `projectId`   | —                            | Builds `https://app.admindoor.com/api/v1/{id}/content/blog` |
 | `apiUrl`      | —                            | Full blog API URL; wins over `projectId`                    |
 | `data`        | —                            | Your own payload; see below                                 |
+| `pageSize`    | 100 (Admindoor's maximum)    | Posts per API request; every post is fetched                |
 | `cacheDir`    | `.next/cache/admindoor-blog` | Where build and dev caches go                               |
 | `maxAttempts` | 8                            | Attempts per fetch, counting the first                      |
 | `timeoutMs`   | 60 seconds                   | Timeout per attempt                                         |
