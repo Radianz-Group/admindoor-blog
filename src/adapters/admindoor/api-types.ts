@@ -37,4 +37,6 @@ export interface AdmindoorBlogPost {
 
 export interface AdmindoorContentResponse {
   blogs?: AdmindoorBlogPost[];
+  /** True when there are more posts on the next page. */
+  hasMore?: boolean;
 }

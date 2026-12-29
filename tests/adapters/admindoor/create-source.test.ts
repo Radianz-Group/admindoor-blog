@@ -167,6 +167,120 @@ describe("createAdmindoorSource fetching", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("requests pages until hasMore is false", async () => {
+    const [first, second, third] = sampleResponse.blogs;
+    replies = [
+      { status: 200, body: JSON.stringify({ blogs: [first, second], hasMore: true }) },
+      { status: 200, body: JSON.stringify({ blogs: [third], hasMore: false }) },
+    ];
+    const apiUrl = nextUrl();
+
+    const payload = await fetchAdmindoorBlogContent({ apiUrl });
+    await fetchAdmindoorBlogContent({ apiUrl });
+
+    expect(payload).toEqual({ blogs: [first, second, third], hasMore: false });
+    expect(requests.map((url) => url.split("?")[1])).toEqual([
+      "limit=100&page=1",
+      "limit=100&page=2",
+    ]);
+  });
+
+  it("requests pageSize posts at a time", async () => {
+    await createAdmindoorSource({ apiUrl: nextUrl(), pageSize: 20 }).getPosts();
+
+    expect(requests[0]).toMatch(/\?limit=20&page=1$/);
+  });
+
+  it.each([0, -1, 2.5, Number.NaN])("rejects a pageSize of %s", async (pageSize) => {
+    await expect(
+      fetchAdmindoorBlogContent({ apiUrl: nextUrl(), pageSize }),
+    ).rejects.toThrow(/pageSize must be a positive whole number/);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("keeps other query parameters of the API URL", async () => {
+    await fetchAdmindoorBlogContent({ apiUrl: `${nextUrl()}?locale=en-US` });
+
+    expect(requests[0]).toMatch(/\?locale=en-US&limit=100&page=1$/);
+  });
+
+  it("fails when a later page can't be fetched", async () => {
+    replies = [
+      { status: 200, body: JSON.stringify({ ...sampleResponse, hasMore: true }) },
+      { status: 404 },
+    ];
+
+    await expect(fetchAdmindoorBlogContent({ apiUrl: nextUrl() })).rejects.toThrow(
+      /404/,
+    );
+  });
+
+  it("fails instead of looping when the server ignores the page number", async () => {
+    const body = JSON.stringify({ ...sampleResponse, hasMore: true });
+    replies = [
+      { status: 200, body },
+      { status: 200, body },
+    ];
+
+    await expect(fetchAdmindoorBlogContent({ apiUrl: nextUrl() })).rejects.toThrow(
+      /returned no new ones/,
+    );
+    expect(requests).toHaveLength(2);
+  });
+
+  it("keeps a post once when it repeats on the next page", async () => {
+    const [first, second, third] = sampleResponse.blogs;
+    replies = [
+      { status: 200, body: JSON.stringify({ blogs: [first, second], hasMore: true }) },
+      { status: 200, body: JSON.stringify({ blogs: [second, third], hasMore: false }) },
+    ];
+
+    const { blogs } = await fetchAdmindoorBlogContent({ apiUrl: nextUrl() });
+
+    expect(blogs).toEqual([first, second, third]);
+  });
+
+  it("passes on different posts that share a slug, for validation to report", async () => {
+    const [first] = sampleResponse.blogs;
+    const other = { ...first, title: "Another post" };
+    replies = [
+      { status: 200, body: JSON.stringify({ blogs: [first], hasMore: true }) },
+      { status: 200, body: JSON.stringify({ blogs: [other], hasMore: false }) },
+    ];
+
+    const { blogs } = await fetchAdmindoorBlogContent({ apiUrl: nextUrl() });
+
+    expect(blogs).toEqual([first, other]);
+  });
+
+  it("warns once when a full page doesn't say whether there are more posts", async () => {
+    const { blogs } = sampleResponse;
+    replies = [{ status: 200, body: JSON.stringify({ blogs }) }];
+    const options = { apiUrl: nextUrl(), pageSize: blogs.length };
+
+    await fetchAdmindoorBlogContent(options);
+    await fetchAdmindoorBlogContent(options);
+
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining("older posts may be missing"),
+    );
+  });
+
+  it("doesn't warn about a full last page or a partial page without hasMore", async () => {
+    const { blogs } = sampleResponse;
+    replies = [
+      { status: 200, body: JSON.stringify({ blogs, hasMore: false }) },
+      { status: 200, body: JSON.stringify({ blogs }) },
+    ];
+
+    await fetchAdmindoorBlogContent({ apiUrl: nextUrl(), pageSize: blogs.length });
+    await fetchAdmindoorBlogContent({ apiUrl: nextUrl(), pageSize: blogs.length + 1 });
+
+    expect(requests).toHaveLength(2);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
   it("decodes gzip responses", async () => {
     replies = [
       {
