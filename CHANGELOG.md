@@ -4,6 +4,8 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-29
+
 ### Changed
 
 - **The Admindoor source uses Admindoor's new API URL.** `createAdmindoorSource({ projectId })` now fetches `https://app.admindoor.com/api/v1/{projectId}/content/blog` instead of `https://www.admindoor.com/api/v1/{projectId}/content`. Sites that pass `projectId` need no code change. Sites that pass a full `apiUrl` should update it.
@@ -99,7 +101,8 @@ First public release. The package was previously distributed privately as `@radi
 3. Remove the `@radianz-group:registry=…` line and GitHub token from your `.npmrc`, and the `NPM_RC` env var on Vercel if it only existed for this package.
 4. Coming from a version before 0.8.0: remove `analytics.gtagId` from the config. UTM-tagged share links are now opt-in with `postPage.share.utm.enabled: true`.
 
-[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/Radianz-Group/admindoor-blog/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/Radianz-Group/admindoor-blog/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/Radianz-Group/admindoor-blog/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Radianz-Group/admindoor-blog/releases/tag/v1.0.0
