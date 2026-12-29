@@ -150,7 +150,7 @@ describe("createAdmindoorSource with data", () => {
 describe("createAdmindoorSource fetching", () => {
   it("builds the blog API URL from a project ID", () => {
     expect(getAdmindoorBlogApiUrl("abc123")).toBe(
-      "https://www.admindoor.com/api/v1/abc123/content",
+      "https://app.admindoor.com/api/v1/abc123/content/blog",
     );
   });
 

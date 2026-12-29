@@ -4,6 +4,10 @@ All notable changes to `admindoor-blog` are documented here. The format follows 
 
 ## [Unreleased]
 
+### Changed
+
+- **The Admindoor source uses Admindoor's new API URL.** `createAdmindoorSource({ projectId })` now fetches `https://app.admindoor.com/api/v1/{projectId}/content/blog` instead of `https://www.admindoor.com/api/v1/{projectId}/content`. Sites that pass `projectId` need no code change. Sites that pass a full `apiUrl` should update it.
+
 ## [2.0.0] - 2026-12-04
 
 The README's [Upgrading to 2.0](./README.md#upgrading-to-20) section lists the migration steps.

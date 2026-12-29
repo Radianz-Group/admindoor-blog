@@ -6,7 +6,7 @@ import { normalizeAdmindoorPost, sortPostsByDate } from "./normalize";
 
 /** Where the adapter gets the blog API URL from: a project ID or a full URL. */
 export interface AdmindoorEndpointOptions {
-  /** Admindoor project ID. The URL is `https://www.admindoor.com/api/v1/{projectId}/content`. */
+  /** Admindoor project ID. The URL is `https://app.admindoor.com/api/v1/{projectId}/content/blog`. */
   projectId?: string;
   /** Full blog API URL. Takes precedence over `projectId`. */
   apiUrl?: string;
