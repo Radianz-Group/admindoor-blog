@@ -95,14 +95,14 @@ The blog is a statically generated site first; Admindoor is one way to feed it. 
 
 **When new posts show up.** Posts are read at build time, so a published or edited post appears after the next build: a redeploy on Vercel (with or without its build cache), or `next build` run locally. In development, restart `next dev`. Nothing refetches on a timer: a deployed site shows the posts from its last build.
 
-| Option        | Default                      | What it does                                           |
-| ------------- | ---------------------------- | ------------------------------------------------------ |
-| `projectId`   | —                            | Builds `https://www.admindoor.com/api/v1/{id}/content` |
-| `apiUrl`      | —                            | Full blog API URL; wins over `projectId`               |
-| `data`        | —                            | Your own payload; see below                            |
-| `cacheDir`    | `.next/cache/admindoor-blog` | Where build and dev caches go                          |
-| `maxAttempts` | 8                            | Attempts per fetch, counting the first                 |
-| `timeoutMs`   | 60 seconds                   | Timeout per attempt                                    |
+| Option        | Default                      | What it does                                                |
+| ------------- | ---------------------------- | ----------------------------------------------------------- |
+| `projectId`   | —                            | Builds `https://app.admindoor.com/api/v1/{id}/content/blog` |
+| `apiUrl`      | —                            | Full blog API URL; wins over `projectId`                    |
+| `data`        | —                            | Your own payload; see below                                 |
+| `cacheDir`    | `.next/cache/admindoor-blog` | Where build and dev caches go                               |
+| `maxAttempts` | 8                            | Attempts per fetch, counting the first                      |
+| `timeoutMs`   | 60 seconds                   | Timeout per attempt                                         |
 
 A missing project ID, a non-OK response or a payload without a `blogs` array fails the build with a clear message, rather than deploying an empty blog.
 
